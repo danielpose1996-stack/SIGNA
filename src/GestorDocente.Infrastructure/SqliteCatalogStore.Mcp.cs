@@ -16,24 +16,19 @@ public sealed partial class SqliteCatalogStore
         return new(WorkspaceMigration.Upgrade(workspace), store.Revision, current);
     }
 
-    public IReadOnlyList<McpGradeReceipt> RecentMcpReceipts(string courseId, DateTimeOffset now)
+    public McpGradeReceipt? FindMcpReceipt(Guid id)
     {
         using var db = new SqliteConnection(McpReadConnectionString());
         db.Open();
-        if (!HasMcpJournal(db)) return [];
+        if (!HasMcpJournal(db)) return null;
         using var cmd = db.CreateCommand();
-        cmd.CommandText = """
-            SELECT payload,reverted FROM mcp_grade_operations
-            WHERE course_id=$course AND created_at>=$since
-            ORDER BY created_at DESC LIMIT 20
-            """;
-        cmd.Parameters.AddWithValue("$course", courseId);
-        cmd.Parameters.AddWithValue("$since", (now - McpGradeReceipt.UndoWindow).ToUnixTimeSeconds());
-        using var reader = cmd.ExecuteReader();
-        List<McpGradeReceipt> receipts = [];
-        while (reader.Read())
-            receipts.Add(ReadReceipt(reader.GetString(0)) with { Reverted = reader.GetBoolean(1) });
-        return receipts.AsReadOnly();
+        cmd.CommandText = "SELECT payload,reverted FROM mcp_grade_operations WHERE id=$id";
+        cmd.Parameters.AddWithValue("$id", id.ToString("N"));
+        using var row = cmd.ExecuteReader();
+        if (!row.Read()) return null;
+        var receipt = ReadReceipt(row.GetString(0));
+        if (receipt.Id != id) throw new AcademicValidationException("La operación MCP no coincide con su recibo.");
+        return receipt with { Reverted = row.GetBoolean(1) };
     }
 
     private string McpReadConnectionString() =>

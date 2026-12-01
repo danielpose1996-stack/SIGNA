@@ -1,4 +1,9 @@
 using System.Text.Json;
+using GestorDocente.Application;
+using GestorDocente.Application.Mcp;
+using GestorDocente.Domain;
+using GestorDocente.Infrastructure;
+using Microsoft.Data.Sqlite;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using Signa.Mcp;
@@ -9,28 +14,52 @@ if (!OperatingSystem.IsWindows())
     return 1;
 }
 
-using var bridge = new McpBridge();
+var database = SignaLocalProfile.DatabasePath();
+using var backups = new AutomaticBackupCoordinator(new AutomaticBackupWriter(new LocalBackupService(database)),
+    () => new SqliteBackupPreferencesStore(database).LoadFolder());
+using var serial = new SemaphoreSlim(1);
+McpAcademicTools? academicTools = null;
 var tools = ToolCatalog.Create();
 var options = new McpServerOptions
 {
-    ServerInfo = new() { Name = "signa", Title = "SIGNA MCP Server", Version = "0.1.0" },
+    ServerInfo = new() { Name = "signa", Title = "SIGNA MCP Server", Version = "0.2.0" },
     Handlers = new()
     {
         ListToolsHandler = (_, _) => ValueTask.FromResult(new ListToolsResult { Tools = tools.Values.ToArray() }),
         CallToolHandler = async (context, token) =>
         {
-            if (!OperatingSystem.IsWindows()) return Failure("SIGNA MCP requiere Windows.");
             if (context.Params is not { } request || !tools.ContainsKey(request.Name))
                 return Failure("Herramienta no reconocida.");
             var arguments = JsonSerializer.SerializeToElement(request.Arguments ?? new Dictionary<string, JsonElement>(), McpWire.Json);
-            var reply = await bridge.CallAsync(new(McpWire.Version, request.Name, arguments), token);
-            return reply.Success
-                ? new CallToolResult
-                {
-                    StructuredContent = reply.Data,
-                    Content = [new TextContentBlock { Text = reply.Data.GetRawText() }]
-                }
-                : Failure(reply.Error ?? "SIGNA no completó la solicitud.");
+            if (!await serial.WaitAsync(TimeSpan.FromSeconds(3), token))
+                return Failure("Hay otra operación de SIGNA en curso. Reintenta cuando termine.");
+            try
+            {
+                token.ThrowIfCancellationRequested();
+                if (!File.Exists(database)) return Failure("Abre SIGNA una vez para crear su perfil local en este equipo.");
+                using var profile = SignaLocalProfile.AcquireOperation(database);
+                academicTools ??= new(SqliteCatalogStore.OpenExisting(database, backups));
+                var reply = await academicTools.InvokeAsync(new(request.Name, arguments));
+                return reply.Success
+                    ? new CallToolResult
+                    {
+                        StructuredContent = reply.Data,
+                        Content = [new TextContentBlock { Text = reply.Data.GetRawText() }]
+                    }
+                    : Failure(reply.Error ?? "SIGNA no completó la solicitud.");
+            }
+            catch (AcademicValidationException ex) { return Failure(ex.Message); }
+            catch (SqliteException ex)
+            {
+                Console.Error.WriteLine($"SIGNA MCP: SQLite respondió con el código {ex.SqliteErrorCode}.");
+                return Failure("SQLite no completó la operación. Revisa el perfil o vuelve a consultar el destino antes de reintentar.");
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Console.Error.WriteLine($"SIGNA MCP: {ex.GetType().Name} al abrir el perfil.");
+                return Failure("No se pudo acceder al perfil local de SIGNA. Verifica los permisos del usuario.");
+            }
+            finally { serial.Release(); }
         }
     }
 };
@@ -46,6 +75,12 @@ catch (Exception ex) when (ex is IOException or JsonException)
 {
     Console.Error.WriteLine("SIGNA MCP cerró la conexión por una entrada inválida o interrumpida.");
     return 1;
+}
+finally
+{
+    await backups.StopAsync(flushPending: true);
+    if (backups.LastError is not null)
+        Console.Error.WriteLine("SIGNA MCP no pudo completar el respaldo automático al finalizar. Revisa la carpeta de respaldos en SIGNA.");
 }
 
 static CallToolResult Failure(string message) =>

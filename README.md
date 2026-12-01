@@ -286,7 +286,7 @@ Para ejecutar desde el código fuente en Linux, con el SDK de .NET 10 instalado:
 
 ## Desarrollo y pruebas
 
-La rama de desarrollo de **SIGNA MCP Server** incluye una prueba de concepto en Windows para consultas y propuestas de notas desde un cliente MCP local. Consulta la [guía de SIGNA MCP](docs/MCP.md).
+La rama de desarrollo de **SIGNA MCP Server** incluye un ejecutable opcional para Windows. Desde un cliente MCP local permite consultar SIGNA, crear materias y cargar notas. Consulta la [guía de SIGNA MCP](docs/MCP.md).
 
 ```powershell
 dotnet test GestorDocente.slnx

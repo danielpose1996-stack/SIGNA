@@ -3,10 +3,11 @@
     <OutputType>Exe</OutputType>
     <AssemblyName>SIGNA.MCP</AssemblyName>
     <Product>SIGNA MCP Server</Product>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="ModelContextProtocol" />
-    <ProjectReference Include="../SIGNA.MCP.Contracts/SIGNA.MCP.Contracts.csproj" />
+    <ProjectReference Include="../GestorDocente.Application/GestorDocente.Application.csproj" />
+    <ProjectReference Include="../GestorDocente.Infrastructure/GestorDocente.Infrastructure.csproj" />
   </ItemGroup>
 </Project>

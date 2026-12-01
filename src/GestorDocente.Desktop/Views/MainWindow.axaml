@@ -33,12 +33,6 @@
             <Button x:Name="CoursesNavigation" Classes="nav" Classes.active="{Binding IsCourses}" Command="{Binding NavigateCommand}" CommandParameter="Materias"><StackPanel Orientation="Horizontal" Spacing="14"><c:VectorIcon Kind="book" Width="23" Height="23" /><TextBlock Text="Mis Materias" VerticalAlignment="Center" /></StackPanel></Button>
             <Button x:Name="AcademicNavigation" Classes="nav" Classes.active="{Binding IsAcademicNavigation}" Command="{Binding NavigateCommand}" CommandParameter="Académico" IsEnabled="{Binding HasOpenCourse}"><StackPanel Orientation="Horizontal" Spacing="14"><c:VectorIcon Kind="edit" Width="23" Height="23" /><TextBlock Text="Notas y Asistencias" VerticalAlignment="Center" /></StackPanel></Button>
             <Button x:Name="BackupsNavigation" Classes="nav" Classes.active="{Binding IsBackups}" Command="{Binding NavigateCommand}" CommandParameter="Respaldos"><StackPanel Orientation="Horizontal" Spacing="14"><c:VectorIcon Kind="backup" Width="23" Height="23" /><TextBlock Text="Respaldos" VerticalAlignment="Center" /></StackPanel></Button>
-            <Button x:Name="McpNavigation" Classes="nav" IsVisible="{Binding McpAvailable}" Click="OpenMcpPanel">
-              <StackPanel Orientation="Horizontal" Spacing="14">
-                <c:VectorIcon Kind="settings" Width="23" Height="23" />
-                <TextBlock Text="{Binding McpEntryLabel}" VerticalAlignment="Center" />
-              </StackPanel>
-            </Button>
           </StackPanel>
           <StackPanel Grid.Row="2" Spacing="8">
             <Button x:Name="CheckUpdatesButton" Classes="updateAction" Command="{Binding UpdatesCommand}" ToolTip.Tip="Comprobar si hay una nueva versión de SIGNA" AutomationProperties.Name="Buscar actualizaciones de SIGNA">

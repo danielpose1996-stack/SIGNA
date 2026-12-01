@@ -309,7 +309,11 @@ public sealed partial class MainViewModel : ObservableObject
         Home.PropertyChanged+=(_,_)=>{OpenCourseCommand.Refresh();NewCourseCommand.Refresh();DeleteSemesterCommand.Refresh();};
         NavigateCommand=new(parameter=> {
             if(parameter is "Inicio")Section=NavigationSection.Home;
-            else if(parameter is "Materias")Section=NavigationSection.Courses;
+            else if(parameter is "Materias")
+            {
+                Section=NavigationSection.Courses;
+                if(Catalog is not null && Home.Semesters.Count>0 && !Home.IsLoading)_=Home.RefreshAsync(onlyIfCatalogChanged:true);
+            }
             else if(parameter is "Respaldos")Section=NavigationSection.Backups;
             else if(parameter is "Académico")OpenCourseCommand.Execute(null);
             else if(parameter is "Reportes" && HasOpenCourse){Page="Asistencias";DetailVisible=true;Raise(nameof(DetailHidden));}
@@ -450,7 +454,6 @@ public sealed partial class MainViewModel : ObservableObject
         if(FileBusy || Service.IsSaving)throw new AcademicValidationException("Espera a que termine la operación o el guardado antes de actualizar SIGNA.");
         if(allGradeRows.Any(r=>r.HasPendingEdits) || allAttendanceRows.Any(r=>r.HasPendingEdits))
             throw new AcademicValidationException("Hay notas o asistencias pendientes de guardar. Revísalas y guárdalas antes de actualizar SIGNA.");
-        DisableMcp();
         var pause=AutomaticBackups?.Pause();FileBusy=true;
         return new UpdateMaintenance(()=>{FileBusy=false;pause?.Dispose();});
     }
@@ -591,7 +594,6 @@ public sealed partial class MainViewModel : ObservableObject
     }
     private void SwitchCourse(WorkspaceService next,(int Cut,string Page,string Search,string? Student) saved,CourseProjection projection)
     {
-        DisableMcp();
         Service.ChangedDetailed-=OnChanged;Service.RefreshFailed-=OnRefreshFailed;
         Service=next;Service.ChangedDetailed+=OnChanged;Service.RefreshFailed+=OnRefreshFailed;
         searchUpdate.Cancel();selectedCut=saved.Cut;page=saved.Page;search=saved.Search;searchInput=saved.Search;selectedStudent=null;Raise(nameof(SearchInput));
@@ -609,6 +611,7 @@ public sealed partial class MainViewModel : ObservableObject
         FileBusy=true;SaveStatus="Actualizando materia…";
         try
         {
+            EnsureAcademicEditsSaved("actualizar la materia");
             var id=Service.Current.CourseId;
             var saved=(SelectedCut,Page,Search,SelectedStudent?.Student.Id);
             var (next,projection)=await Task.Run(()=>
@@ -617,6 +620,7 @@ public sealed partial class MainViewModel : ObservableObject
                 return (loaded,BuildProjection(loaded,saved.SelectedCut));
             });
             if(Service.IsSaving)throw new AcademicValidationException("Espera a que termine el guardado antes de actualizar la materia.");
+            EnsureAcademicEditsSaved("actualizar la materia");
             SwitchCourse(next,saved,projection);Message="";SaveStatus="Materia actualizada desde el archivo local";
         }
         catch(Exception ex){Message=ex is AcademicValidationException ? ex.Message : $"No se pudo actualizar la materia ({SafeErrorCode.From(ex)}). Reintenta.";}

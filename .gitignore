@@ -83,6 +83,7 @@ id_ed25519
 /backups/
 /respaldos/
 .signa-automaticos*
+*.signa-perfil.lock
 /exports/
 /datos-locales/
 

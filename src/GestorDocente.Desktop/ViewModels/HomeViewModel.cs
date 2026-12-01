@@ -62,12 +62,12 @@ public sealed class HomeViewModel : ObservableObject
         Raise(nameof(HasCourses));
         Raise(nameof(IsEmpty));
     }
-    public async Task RefreshAsync()
+    public async Task RefreshAsync(bool onlyIfCatalogChanged=false)
     {
         if(catalog is null){Refresh();return;}
         var version=Interlocked.Increment(ref refreshVersion);
         var previous=selectedSemester?.Id;
-        StudentSearch.ClearScope(selectedSemester);
+        if(!onlyIfCatalogChanged)StudentSearch.ClearScope(selectedSemester);
         IsLoading=true;RefreshCommand.Refresh();Error="";
         try
         {
@@ -80,6 +80,9 @@ public sealed class HomeViewModel : ObservableObject
                 return (semesters,selected,courses);
             });
             if(version!=refreshVersion)return;
+            if(onlyIfCatalogChanged && previous==snapshot.selected?.Id &&
+               Semesters.SequenceEqual(snapshot.semesters) && Courses.SequenceEqual(snapshot.courses))return;
+            if(onlyIfCatalogChanged)StudentSearch.ClearScope(selectedSemester);
             applyingCatalogSnapshot=true;
             try
             {

@@ -11,6 +11,7 @@ public sealed class SqliteLocalDataResetService(string databasePath,Func<bool>? 
     public LocalDataResetResult Reset(bool confirmed)
     {
         if(!confirmed)throw new AcademicValidationException("La limpieza requiere confirmación. No se eliminó ningún dato.");
+        using var profile=SignaLocalProfile.AcquireOperation(path);
         LocalDatabaseMaintenance.RequireIdle(path,anotherInstance ?? LocalDatabaseMaintenance.HasAnotherInstance);
         using var db=new SqliteConnection(new SqliteConnectionStringBuilder{DataSource=path,Mode=SqliteOpenMode.ReadWrite,Pooling=false,ForeignKeys=true,DefaultTimeout=5}.ToString());
         db.Open();using(var setup=db.CreateCommand())

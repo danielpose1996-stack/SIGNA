@@ -47,7 +47,7 @@ public partial class App : Avalonia.Application
         base.OnFrameworkInitializationCompleted();
     }
     internal static async Task<MainViewModel> CreateProductionViewModelAsync()=>CreateProductionViewModel(await Task.Run(LoadProductionServices));
-    private sealed record ProductionServices(CatalogService Catalog,LocalBackupService Backup,InterfacePreferencesService Preferences,IApplicationUpdater Updater,IUpdateSafetyCheck UpdateSafety,BackupPreferencesService BackupPreferences,ILocalDataResetService DataReset,AutomaticBackupCoordinator AutomaticBackups,SqliteCatalogStore CatalogStore);
+    private sealed record ProductionServices(CatalogService Catalog,LocalBackupService Backup,InterfacePreferencesService Preferences,IApplicationUpdater Updater,IUpdateSafetyCheck UpdateSafety,BackupPreferencesService BackupPreferences,ILocalDataResetService DataReset,AutomaticBackupCoordinator AutomaticBackups);
     private static ProductionServices LoadProductionServices()
     {
         var path=ProductionDatabasePath();
@@ -55,27 +55,21 @@ public partial class App : Avalonia.Application
         var automatic=new AutomaticBackupCoordinator(new AutomaticBackupWriter(backup),()=>new SqliteBackupPreferencesStore(path).LoadFolder());
         try
         {
-            var store=new SqliteCatalogStore(path,automatic);
-            var catalog=new CatalogService(store);
+            var catalog=new CatalogService(new SqliteCatalogStore(path,automatic));
             var preferences=new InterfacePreferencesService(new SqliteInterfacePreferencesStore(path,automatic));
             var updater=new VelopackApplicationUpdater(typeof(App).Assembly.GetName().Version!.ToString(3));
             var safety=new SqliteUpdateSafetyCheck(path,()=>Velopack.Locators.VelopackLocator.Current.RootAppDir);
-            return new(catalog,backup,preferences,updater,safety,new(new SqliteBackupPreferencesStore(path,automatic)),new SqliteLocalDataResetService(path),automatic,store);
+            return new(catalog,backup,preferences,updater,safety,new(new SqliteBackupPreferencesStore(path,automatic)),new SqliteLocalDataResetService(path),automatic);
         }
         catch{automatic.Dispose();throw;}
     }
     private static MainViewModel CreateProductionViewModel(ProductionServices services)
     {
         if(Current is {} app)InterfaceTheme.Apply(app,services.Preferences.Current);
-        return new MainViewModel(new WorkspaceService(new EmptyWorkspaceStore()),services.Catalog,new ExcelStudentReader(),new XlsxReportExporter(),services.Backup,new AttendancePdfExporter(),services.Preferences,new NotesPdfExporter(),services.Updater,services.UpdateSafety,services.BackupPreferences,services.DataReset,services.AutomaticBackups,new ConsolidatedPdfExporter())
-        {McpCatalog=services.CatalogStore};
+        return new MainViewModel(new WorkspaceService(new EmptyWorkspaceStore()),services.Catalog,new ExcelStudentReader(),new XlsxReportExporter(),services.Backup,new AttendancePdfExporter(),services.Preferences,new NotesPdfExporter(),services.Updater,services.UpdateSafety,services.BackupPreferences,services.DataReset,services.AutomaticBackups,new ConsolidatedPdfExporter());
     }
     private static string StartupError(Exception ex)=>ex is Domain.AcademicValidationException ? ex.Message : $"No se pudo abrir el almacenamiento local ({SafeErrorCode.From(ex)}). Revisa permisos y espacio disponible. Los datos no se reemplazaron.";
-    internal static string ProductionDatabasePath()
-    {
-        var dataDirectory=Environment.GetEnvironmentVariable("GESTOR_DOCENTE_DATA_DIR") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"AulaRegistro");
-        return Path.Combine(dataDirectory,"aula-registro.db");
-    }
+    internal static string ProductionDatabasePath()=>SignaLocalProfile.DatabasePath();
 }
 internal sealed class EmptyWorkspaceStore:IWorkspaceStore
 {

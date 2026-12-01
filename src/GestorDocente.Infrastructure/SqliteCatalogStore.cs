@@ -6,14 +6,30 @@ using Microsoft.Data.Sqlite;
 
 namespace GestorDocente.Infrastructure;
 
-public sealed partial class SqliteCatalogStore : ICatalogStore
+public sealed partial class SqliteCatalogStore : IMcpCatalogStore
 {
     private readonly string connectionString;
     private readonly ISavedChangesObserver? changes;
-    public SqliteCatalogStore(string path,ISavedChangesObserver? changes=null)
+    public SqliteCatalogStore(string path,ISavedChangesObserver? changes=null):this(path,changes,initialize:true){}
+
+    public static SqliteCatalogStore OpenExisting(string path,ISavedChangesObserver? changes=null)=>
+        new(path,changes,initialize:false);
+
+    private SqliteCatalogStore(string path,ISavedChangesObserver? changes,bool initialize)
     {
         this.changes=changes;
         var fullPath=Path.GetFullPath(path);
+        if(!initialize)
+        {
+            if(!File.Exists(fullPath))
+                throw new AcademicValidationException("Abre SIGNA una vez para crear el perfil local en este equipo.");
+            connectionString=new SqliteConnectionStringBuilder{DataSource=fullPath,Mode=SqliteOpenMode.ReadWrite,ForeignKeys=true,Pooling=false,DefaultTimeout=5}.ToString();
+            using var existing=Open();using var schema=existing.CreateCommand();
+            schema.CommandText="PRAGMA user_version";
+            if(Convert.ToInt32(schema.ExecuteScalar())!=1)
+                throw new AcademicValidationException("El perfil no es compatible. Ábrelo en SIGNA antes de usar el asistente.");
+            return;
+        }
         var directory=Path.GetDirectoryName(fullPath)!;
         var newDirectory=!Directory.Exists(directory);
         var newFile=!File.Exists(fullPath);

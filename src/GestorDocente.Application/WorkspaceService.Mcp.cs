@@ -13,15 +13,16 @@ public sealed partial class WorkspaceService
         if (proposal.ExpiresAt <= now)
             throw new AcademicValidationException("La propuesta venció. Solicita una vista previa nueva.");
         var target = CheckMcpTarget(proposal.CourseId, proposal.Cut, proposal.TargetId, proposal.Revision);
+        if (proposal.SnapshotHash is { } snapshotHash && snapshotHash != McpSnapshot.Hash(Current))
+            throw new AcademicValidationException("La materia cambió desde la vista previa. Prepara un lote nuevo.");
         var old = target.Grades.Where(g => g.ActivityId == proposal.TargetId).ToDictionary(g => g.StudentId, g => (decimal?)g.Value);
         if (proposal.Rows.Any(row => old.GetValueOrDefault(row.StudentId) != row.Before))
             throw new AcademicValidationException("Las notas cambiaron desde la vista previa.");
 
-        var changes = proposal.Rows
-            .Select(row => new McpGradeChange(row.StudentId, row.Before, row.After)).ToArray();
+        var changes = proposal.Rows.ToArray();
         ValidateMcpChanges(changes);
         var receipt = new McpGradeReceipt(proposal.Id, proposal.CourseId, proposal.Cut, proposal.TargetId,
-            proposal.Revision + 1, now, changes);
+            proposal.Revision + 1, now, changes, Fingerprint: proposal.Fingerprint);
         await SaveMcpGradesAsync(receipt, undo: false);
     }
 

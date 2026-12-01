@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Runtime.Versioning;
 using GestorDocente.Application;
 using GestorDocente.Application.Mcp;
 using GestorDocente.Domain;
@@ -13,88 +12,86 @@ namespace GestorDocente.Infrastructure.Tests;
 public sealed class McpIntegrationTests
 {
     [Fact]
-    public async Task Windows_pairing_connects_once_and_exchanges_only_framed_data()
-    {
-        if (OperatingSystem.IsWindows()) await VerifyWindowsPairingAsync();
-    }
-
-    [SupportedOSPlatform("windows")]
-    private static async Task VerifyWindowsPairingAsync()
-    {
-        using var fixture = new Fixture();
-        var links = Path.Combine(fixture.DirectoryPath, "ipc");
-        using var channel = WindowsMcpChannel.Open(links);
-        Assert.Throws<IOException>(() => WindowsMcpChannel.Open(links));
-        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-        var accept = channel.AcceptAsync(deadline.Token);
-        using var client = await WindowsMcpChannel.ConnectAsync(deadline.Token, links);
-        await accept;
-        Assert.False(File.Exists(Path.Combine(links, "pair.json")));
-        await Assert.ThrowsAsync<FileNotFoundException>(async () =>
-        {
-            using var another = await WindowsMcpChannel.ConnectAsync(deadline.Token, links);
-        });
-
-        await McpWire.WriteAsync(client, Request(McpTools.Semesters, new { }), deadline.Token);
-        var request = await McpWire.ReadAsync<McpWireRequest>(channel.Server, deadline.Token);
-        Assert.Equal(McpTools.Semesters, request.Tool);
-        await McpWire.WriteAsync(channel.Server, McpWireReply.Ok(new { count = 1 }), deadline.Token);
-        Assert.Equal(1, (await McpWire.ReadAsync<McpWireReply>(client, deadline.Token)).Data.GetProperty("count").GetInt32());
-    }
-
-    [Fact]
-    public async Task Read_permissions_and_strict_proposals_keep_identification_and_writes_local()
+    public async Task Direct_tool_creates_course_and_writes_a_grade_without_a_desktop_session()
     {
         using var fixture = new Fixture();
         var (id, service) = await fixture.CourseAsync();
-        var initial = service.McpRevision;
-        var scoped = new McpAcademicSession(id, false, false, fixture.Store.ReadMcpCourse);
-        var scopedCourse = CourseRef(scoped);
-        Assert.False(scoped.Invoke(Request(McpTools.Roster, new McpRosterArgs(scopedCourse))).Success);
-        Assert.False(scoped.Invoke(Request(McpTools.Summary, new McpSummaryArgs(new string('0', 32)))).Success);
-        Assert.False(scoped.Invoke(Request("signa_apply_grades", new { })).Success);
-        Assert.False(scoped.Invoke(Request(McpTools.Status, new McpStatusArgs(Guid.NewGuid()))).Success);
-        Assert.DoesNotContain("Ana ficticia", scoped.Invoke(Request(McpTools.Summary, new McpSummaryArgs(scopedCourse))).Data.GetRawText());
-
-        var session = new McpAcademicSession(id, true, true, fixture.Store.ReadMcpCourse);
-        var course = CourseRef(session);
-        Assert.NotEqual(scopedCourse, course);
-        var roster = session.Invoke(Request(McpTools.Roster, new McpRosterArgs(course))).Data.GetProperty("students");
+        var tools = new McpAcademicTools(fixture.Store);
+        var semester = (await tools.InvokeAsync(Request(McpTools.Semesters, new { }))).Data.GetProperty("semesters")[0]
+            .GetProperty("semesterRef").GetString()!;
+        var course = (await tools.InvokeAsync(Request(McpTools.Courses, new { semesterRef = semester }))).Data
+            .GetProperty("courses")[0].GetProperty("courseRef").GetString()!;
+        var name = new { semesterRef = semester, code = "ps02", name = "Proceso ficticio", school = "Docencia", group = "G2" };
+        Assert.Equal("created", (await tools.InvokeAsync(Request(McpTools.CreateCourse, name))).Data.GetProperty("state").GetString());
+        Assert.Equal("already_exists", (await tools.InvokeAsync(Request(McpTools.CreateCourse, name))).Data.GetProperty("state").GetString());
+        Assert.False((await tools.InvokeAsync(Request(McpTools.CreateCourse, name with { name = "Otra materia" }))).Success);
+        var roster = (await tools.InvokeAsync(Request(McpTools.Roster, new McpRosterArgs(course)))).Data.GetProperty("students");
         Assert.DoesNotContain("doc-privado", roster.GetRawText());
         Assert.DoesNotContain("correo.test", roster.GetRawText());
         var student = roster[0].GetProperty("studentRef").GetString()!;
-        var target = session.Invoke(Request(McpTools.Summary, new McpSummaryArgs(course, Cut: 1)))
+        var target = (await tools.InvokeAsync(Request(McpTools.Summary, new McpSummaryArgs(course, Cut: 1))))
             .Data.GetProperty("targets")[0].GetProperty("targetRef").GetString()!;
         var batch = new McpPrepareArgs(course, target, Guid.NewGuid(), [new(student, 0)]);
-        Assert.False(session.Invoke(Request(McpTools.Prepare, new
+        var prepared = await tools.InvokeAsync(Request(McpTools.Prepare, batch));
+        Assert.True(prepared.Success, prepared.Error);
+        Assert.Equal(service.McpRevision, fixture.Store.ReadMcpCourse(id).Revision);
+        var operation = prepared.Data.GetProperty("operationId").GetGuid();
+        var applied = await tools.InvokeAsync(Request(McpTools.Apply, new { operationId = operation }));
+        Assert.True(applied.Success, applied.Error);
+        Assert.Equal("applied", applied.Data.GetProperty("state").GetString());
+        var grade = Assert.Single(fixture.Store.ReadMcpCourse(id).Workspace.Cuts[0].Grades);
+        Assert.Equal(0, grade.Value);
+        var reopened = new McpAcademicTools(fixture.Store);
+        Assert.Equal("applied", (await reopened.InvokeAsync(Request(McpTools.Apply, new { operationId = operation })))
+            .Data.GetProperty("state").GetString());
+        Assert.Equal(service.McpRevision + 1, fixture.Store.ReadMcpCourse(id).Revision);
+    }
+
+    [Fact]
+    public void Profile_operation_lease_blocks_cleanup_without_touching_the_catalog()
+    {
+        using var fixture = new Fixture();
+        var semester = new CatalogService(fixture.Store).CreateSemester(2026, 2);
+        using (SignaLocalProfile.AcquireOperation(fixture.Database))
+        {
+            Assert.Throws<AcademicValidationException>(() => new SqliteLocalDataResetService(fixture.Database, () => false).Reset(true));
+            Assert.Equal(semester, Assert.Single(fixture.Store.Semesters()));
+        }
+        _ = new SqliteLocalDataResetService(fixture.Database, () => false).Reset(true);
+        Assert.Empty(fixture.Store.Semesters());
+    }
+
+    [Fact]
+    public async Task Grade_overwrites_require_intent_and_late_changes_invalidate_previews()
+    {
+        using var fixture = new Fixture();
+        var (id, service) = await fixture.CourseAsync();
+        var studentId = Assert.Single(service.Current.Students).Id;
+        await service.SetGradeAsync(1, studentId, "works", 1m);
+        var tools = new McpAcademicTools(fixture.Store);
+        var course = await CourseRef(tools);
+        var roster = (await tools.InvokeAsync(Request(McpTools.Roster, new McpRosterArgs(course)))).Data.GetProperty("students");
+        var student = roster[0].GetProperty("studentRef").GetString()!;
+        var target = (await tools.InvokeAsync(Request(McpTools.Summary, new McpSummaryArgs(course, Cut: 1))))
+            .Data.GetProperty("targets")[0].GetProperty("targetRef").GetString()!;
+        var batch = new McpPrepareArgs(course, target, Guid.NewGuid(), [new(student, 0)]);
+        Assert.False((await tools.InvokeAsync(Request(McpTools.Prepare, new
         {
             courseRef = course, targetRef = target, requestId = batch.RequestId, grades = new[] { new { studentRef = student, grade = "0" } }
-        })).Success);
-        Assert.False(session.Invoke(Request(McpTools.Prepare, new
+        }))).Success);
+        Assert.False((await tools.InvokeAsync(Request(McpTools.Prepare, new
         {
             courseRef = course, targetRef = target, requestId = batch.RequestId,
-            grades = new[] { new { studentRef = student, grade = 0, approved = true } }
-        })).Success);
-
-        var reply = session.Invoke(Request(McpTools.Prepare, batch));
-        Assert.True(reply.Success, reply.Error);
-        var operation = reply.Data.GetProperty("operationId").GetGuid();
-        Assert.Equal("pending", reply.Data.GetProperty("state").GetString());
-        Assert.Equal(operation, session.Invoke(Request(McpTools.Prepare, batch)).Data.GetProperty("operationId").GetGuid());
-        Assert.False(session.Invoke(Request(McpTools.Prepare, batch with { Grades = [new(student, 4)] })).Success);
-        Assert.Equal(initial, fixture.Store.ReadMcpCourse(id).Revision);
-        Assert.Empty(fixture.Store.RecentMcpReceipts(id, DateTimeOffset.UtcNow));
-        var proposal = Assert.IsType<McpGradeProposal>(session.Pending);
-        Assert.True(session.TakeForReview(operation, true));
-        Assert.False(session.TakeForReview(operation, true));
-        await service.ApplyMcpGradesAsync(proposal);
-        session.Complete(operation, "applied");
-        Assert.Equal("applied", session.Invoke(Request(McpTools.Prepare, batch)).Data.GetProperty("state").GetString());
-        var receipt = Assert.Single(fixture.Store.RecentMcpReceipts(id, DateTimeOffset.UtcNow));
-        Assert.Equal(0m, Assert.Single(receipt.Changes).After);
-
-        session.Revoke();
-        Assert.False(session.Invoke(Request(McpTools.Roster, new McpRosterArgs(course))).Success);
+            grades = new[] { new { studentRef = student, grade = 0, databasePath = "ignored" } }
+        }))).Success);
+        Assert.True((await tools.InvokeAsync(Request(McpTools.Prepare, batch))).Success);
+        Assert.False((await tools.InvokeAsync(Request(McpTools.Prepare, batch with { Grades = [new(student, 5m)] }))).Success);
+        Assert.False((await tools.InvokeAsync(Request(McpTools.Apply, new McpApplyArgs(batch.RequestId)))).Success);
+        Assert.Equal(1m, Assert.Single(fixture.Store.ReadMcpCourse(id).Workspace.Cuts[0].Grades).Value);
+        await service.SetCutLockedAsync(1, true);
+        Assert.False((await tools.InvokeAsync(Request(McpTools.Apply, new McpApplyArgs(batch.RequestId, true)))).Success);
+        Assert.Equal(1m, Assert.Single(fixture.Store.ReadMcpCourse(id).Workspace.Cuts[0].Grades).Value);
+        Assert.Null(fixture.Store.FindMcpReceipt(batch.RequestId));
     }
 
     [Fact]
@@ -104,12 +101,12 @@ public sealed class McpIntegrationTests
         var (id, service) = await fixture.CourseAsync();
         var student = Assert.Single(service.Current.Students);
         var proposal = new McpGradeProposal(Guid.NewGuid(), id, 1, "works", service.McpRevision!.Value,
-            DateTimeOffset.UtcNow.AddMinutes(1), [new(student.Id, student.FullName, null, 3.5m)]);
+            DateTimeOffset.UtcNow.AddMinutes(1), [new(student.Id, null, 3.5m)]);
         await service.ApplyMcpGradesAsync(proposal);
-        var first = Assert.Single(fixture.Store.RecentMcpReceipts(id, DateTimeOffset.UtcNow));
+        var first = Assert.IsType<McpGradeReceipt>(fixture.Store.FindMcpReceipt(proposal.Id));
         await Assert.ThrowsAsync<SqliteException>(() => service.ApplyMcpGradesAsync(proposal with
         {
-            Revision = service.McpRevision!.Value, Rows = [new(student.Id, student.FullName, 3.5m, 0)]
+            Revision = service.McpRevision!.Value, Rows = [new(student.Id, 3.5m, 0)]
         }));
         Assert.Equal(first.AppliedRevision, fixture.Store.ReadMcpCourse(id).Revision);
         Assert.Equal(3.5m, Assert.Single(fixture.Store.ReadMcpCourse(id).Workspace.Cuts[0].Grades).Value);
@@ -120,22 +117,22 @@ public sealed class McpIntegrationTests
         Assert.Equal(1, backup.Inspect(copy).CourseCount);
         await service.RevertMcpGradesAsync(first, DateTimeOffset.UtcNow);
         Assert.Empty(fixture.Store.ReadMcpCourse(id).Workspace.Cuts[0].Grades);
-        Assert.True(Assert.Single(fixture.Store.RecentMcpReceipts(id, DateTimeOffset.UtcNow)).Reverted);
+        Assert.True(fixture.Store.FindMcpReceipt(proposal.Id)?.Reverted);
         _ = new SqliteLocalDataResetService(fixture.Database, () => false).Reset(true);
         Assert.Empty(fixture.Store.Semesters());
         Assert.True(File.Exists(copy));
     }
 
-    private static string CourseRef(McpAcademicSession session)
+    private static async Task<string> CourseRef(McpAcademicTools tools)
     {
-        var semester = session.Invoke(Request(McpTools.Semesters, new { })).Data.GetProperty("semesters")[0]
+        var semester = (await tools.InvokeAsync(Request(McpTools.Semesters, new { }))).Data.GetProperty("semesters")[0]
             .GetProperty("semesterRef").GetString();
-        return session.Invoke(Request(McpTools.Courses, new { semesterRef = semester })).Data.GetProperty("courses")[0]
+        return (await tools.InvokeAsync(Request(McpTools.Courses, new { semesterRef = semester }))).Data.GetProperty("courses")[0]
             .GetProperty("courseRef").GetString()!;
     }
 
     private static McpWireRequest Request<T>(string tool, T args) =>
-        new(McpWire.Version, tool, JsonSerializer.SerializeToElement(args, McpWire.Json));
+        new(tool, JsonSerializer.SerializeToElement(args, McpWire.Json));
 
     private sealed class Fixture : IDisposable
     {

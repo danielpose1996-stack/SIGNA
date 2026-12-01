@@ -15,10 +15,13 @@ public sealed partial class WorkspaceService
     public event Action? Changed;
     public event Action<WorkspaceChange>? ChangedDetailed;
     public event Action<AcademicRefreshException>? RefreshFailed;
-    public WorkspaceService(IWorkspaceStore store)
+    public WorkspaceService(IWorkspaceStore store,bool initializeOrMigrate=true)
     {
         this.store=store;
-        var loaded=store.Load(); var candidate=loaded ?? DemoWorkspaceFactory.Create();
+        var loaded=store.Load();
+        if(!initializeOrMigrate && (loaded is null || loaded.SchemaVersion<AcademicWorkspace.CurrentSchemaVersion))
+            throw new AcademicValidationException("Abre la materia en SIGNA para actualizar sus datos antes de editarla desde el asistente.");
+        var candidate=loaded ?? DemoWorkspaceFactory.Create();
         var migrating=candidate.SchemaVersion<AcademicWorkspace.CurrentSchemaVersion;
         candidate=WorkspaceMigration.Upgrade(candidate);
         if(loaded is null || migrating)store.Save(candidate);

@@ -14,7 +14,7 @@ public class McpGradeWorkflowTests
         var service = new WorkspaceService(store);
         var original = new AcademicCutReadIndex(service.Cut(1)).Grade("s3", "t1");
         var command = new McpGradeProposal(Guid.NewGuid(), "course", 1, "t1", 4, DateTimeOffset.UtcNow.AddMinutes(1),
-            [new("s2", "Ana ficticia", null, 0), new("s3", "Leo ficticio", original, 4.25m)]);
+            [new("s2", null, 0), new("s3", original, 4.25m)]);
 
         Assert.Empty(store.Receipts);
         await service.ApplyMcpGradesAsync(command);
@@ -37,7 +37,7 @@ public class McpGradeWorkflowTests
         var service = new WorkspaceService(store);
         service.ChangedDetailed += _ => throw new IOException("Fallo ficticio de refresco.");
         var command = new McpGradeProposal(Guid.NewGuid(), "course", 1, "t1", 4, DateTimeOffset.UtcNow.AddMinutes(1),
-            [new("s2", "Ana ficticia", null, 4)]);
+            [new("s2", null, 4)]);
 
         await Assert.ThrowsAsync<AcademicRefreshException>(() => service.ApplyMcpGradesAsync(command));
         Assert.Equal(command.Id, Assert.Single(store.Receipts).Id);
@@ -52,7 +52,7 @@ public class McpGradeWorkflowTests
         var store = new RevisionStore();
         var service = new WorkspaceService(store);
         var command = new McpGradeProposal(Guid.NewGuid(), "course", 1, "t1", 4, DateTimeOffset.UtcNow.AddMinutes(1),
-            [new("s2", "Ana ficticia", null, 3)]);
+            [new("s2", null, 3)]);
         service.Cut(1).IsLocked = true;
         await Assert.ThrowsAsync<AcademicValidationException>(() => service.ApplyMcpGradesAsync(command));
         service.Cut(1).IsLocked = false;
