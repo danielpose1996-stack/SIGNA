@@ -22,7 +22,7 @@ McpAcademicTools? academicTools = null;
 var tools = ToolCatalog.Create();
 var options = new McpServerOptions
 {
-    ServerInfo = new() { Name = "signa", Title = "SIGNA MCP Server", Version = "0.2.0" },
+    ServerInfo = new() { Name = "signa", Title = "SIGNA MCP Server", Version = "0.3.0" },
     Handlers = new()
     {
         ListToolsHandler = (_, _) => ValueTask.FromResult(new ListToolsResult { Tools = tools.Values.ToArray() }),

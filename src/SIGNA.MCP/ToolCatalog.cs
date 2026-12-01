@@ -22,10 +22,49 @@ internal static class ToolCatalog
               "group":{"type":"string","maxLength":128}
             }
             """, """ "semesterRef","code","name","school" """),
-        Tool(McpTools.Summary, "Consulta resultados agregados y cortes de la materia. Con cut, lista destinos editables de ese corte en páginas de 50.",
+        Tool(McpTools.RegisterStudents, "Registra de una vez los estudiantes que pidió agregar el docente. Obtén rosterVersion del listado de esa materia. Si se pierde la respuesta, consulta primero el listado para verificar si se guardó.",
+            """
+            {
+              "courseRef":{"type":"string","pattern":"^[a-f0-9]{32}$"},
+              "rosterVersion":{"type":"string","pattern":"^[a-f0-9]{32}$"},
+              "students":{
+                "type":"array","minItems":1,"maxItems":5000,
+                "items":{
+                  "type":"object","additionalProperties":false,"required":["name"],
+                  "properties":{"name":{"type":"string","minLength":1,"maxLength":240},"document":{"type":"string","maxLength":80}}
+                }
+              }
+            }
+            """, """ "courseRef","rosterVersion","students" """),
+        Tool(McpTools.CreateActivities, "Crea el plan inicial de actividades de un corte abierto y sin actividades. Obtén cutVersion del resumen del corte. Indica los porcentajes del docente, con total 100. Envía subactividades sin porcentajes para promedio simple o todas con porcentajes que sumen 100.",
+            """
+            {
+              "courseRef":{"type":"string","pattern":"^[a-f0-9]{32}$"},
+              "cut":{"type":"integer","minimum":1},
+              "cutVersion":{"type":"string","pattern":"^[a-f0-9]{32}$"},
+              "activities":{
+                "type":"array","minItems":1,
+                "items":{
+                  "type":"object","additionalProperties":false,"required":["name","weight"],
+                  "properties":{
+                    "name":{"type":"string","minLength":1,"maxLength":256},
+                    "weight":{"type":"number","exclusiveMinimum":0,"maximum":100},
+                    "subactivities":{
+                      "type":"array",
+                      "items":{
+                        "type":"object","additionalProperties":false,"required":["name"],
+                        "properties":{"name":{"type":"string","minLength":1,"maxLength":256},"weight":{"type":"number","minimum":0,"maximum":100}}
+                      }
+                    }
+                  }
+                }
+              }
+            }
+            """, """ "courseRef","cut","cutVersion","activities" """),
+        Tool(McpTools.Summary, "Consulta resultados agregados y cortes de la materia. Con cut, devuelve cutVersion y lista destinos editables de ese corte en páginas de 50.",
             """{"courseRef":{"type":"string","pattern":"^[a-f0-9]{32}$"},"cut":{"type":"integer","minimum":1},"offset":{"type":"integer","minimum":0}}""",
             """ "courseRef" """),
-        Tool(McpTools.Roster, "Consulta solo nombres y referencias de estudiantes. Usa nextOffset para continuar. Si hay homónimos o la correspondencia del archivo es ambigua, pide aclaración al docente.",
+        Tool(McpTools.Roster, "Consulta nombres, referencias y rosterVersion de la lista de estudiantes. Usa nextOffset para continuar. Si hay homónimos o la correspondencia del archivo es ambigua, pide aclaración al docente.",
             """{"courseRef":{"type":"string","pattern":"^[a-f0-9]{32}$"},"offset":{"type":"integer","minimum":0}}""",
             """ "courseRef" """),
         Tool(McpTools.Prepare, "Valida el lote pedido para una columna de notas. Los pares no dependen del orden. Si el lote está pendiente, aplica con signa_apply_grades_import. Reutiliza requestId al reintentar la misma propuesta.",

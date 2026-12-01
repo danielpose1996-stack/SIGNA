@@ -36,6 +36,8 @@ public static class McpTools
     public const string Status = "signa_get_operation_status";
     public const string Undo = "signa_undo_grades_import";
     public const string CreateCourse = "signa_create_course";
+    public const string RegisterStudents = "signa_register_students";
+    public const string CreateActivities = "signa_create_activities";
 }
 
 public sealed record McpPageArgs(int Offset = 0);
@@ -47,3 +49,8 @@ public sealed record McpPrepareArgs(string CourseRef, string TargetRef, Guid Req
 public sealed record McpApplyArgs(Guid OperationId, bool OverwriteExisting = false);
 public sealed record McpStatusArgs(Guid OperationId);
 public sealed record McpCreateCourseArgs(string SemesterRef, string Code, string Name, string School, string Group = "");
+public sealed record McpRegisterStudentsArgs(string CourseRef, string RosterVersion, McpNewStudent[] Students);
+public sealed record McpNewStudent(string Name, string? Document = null);
+public sealed record McpCreateActivitiesArgs(string CourseRef, int Cut, string CutVersion, McpNewActivity[] Activities);
+public sealed record McpNewActivity(string Name, decimal Weight, McpNewSubactivity[]? Subactivities = null);
+public sealed record McpNewSubactivity(string Name, decimal? Weight = null);

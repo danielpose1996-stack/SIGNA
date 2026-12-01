@@ -8,7 +8,7 @@ using Signa.Mcp;
 namespace GestorDocente.Application.Mcp;
 
 /// <summary>Fixed academic tools for a local MCP process. Calls are serialized by the host.</summary>
-public sealed class McpAcademicTools(IMcpCatalogStore store)
+public sealed partial class McpAcademicTools(IMcpCatalogStore store)
 {
     private const int PageSize = 50;
     private readonly byte[] references = RandomNumberGenerator.GetBytes(32);
@@ -35,6 +35,8 @@ public sealed class McpAcademicTools(IMcpCatalogStore store)
                 McpTools.Status => Status(Parse<McpStatusArgs>(request).OperationId),
                 McpTools.Undo => await UndoAsync(Parse<McpStatusArgs>(request).OperationId),
                 McpTools.CreateCourse => CreateCourse(Parse<McpCreateCourseArgs>(request)),
+                McpTools.RegisterStudents => await RegisterStudentsAsync(Parse<McpRegisterStudentsArgs>(request)),
+                McpTools.CreateActivities => await CreateActivitiesAsync(Parse<McpCreateActivitiesArgs>(request)),
                 _ => McpWireReply.Fail("Herramienta no reconocida.")
             };
         }
@@ -100,6 +102,7 @@ public sealed class McpAcademicTools(IMcpCatalogStore store)
             return McpWireReply.Ok(new
             {
                 course = Course(workspace), cut = cut.Number, label = Label(cut.Label), cut.IsLocked,
+                cutVersion = EditVersion(workspace, snapshot.Revision, cut.Number),
                 nextOffset = NextOffset(args.Offset, targets.Length),
                 targets = targets.Take(PageSize).Select(t => new
                 {
@@ -123,11 +126,13 @@ public sealed class McpAcademicTools(IMcpCatalogStore store)
     private McpWireReply Roster(McpRosterArgs args)
     {
         var id = ResolveCourse(args.CourseRef);
-        var students = Page(store.ReadMcpCourse(id).Workspace.Students
+        var snapshot = store.ReadMcpCourse(id);
+        var students = Page(snapshot.Workspace.Students
             .OrderBy(student => student.FullName, StringComparer.OrdinalIgnoreCase)
             .ThenBy(student => student.Id, StringComparer.Ordinal), args.Offset);
         return McpWireReply.Ok(new
         {
+            rosterVersion = EditVersion(snapshot.Workspace, snapshot.Revision),
             nextOffset = NextOffset(args.Offset, students.Length),
             students = students.Take(PageSize).Select(student => new { studentRef = StudentRef(id, student.Id), name = Label(student.FullName) })
         });
