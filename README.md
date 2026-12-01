@@ -34,6 +34,12 @@ Windows muestra la licencia MIT y permite **elegir la carpeta de instalación**;
 
 Lee [las instrucciones completas](eng/INSTALL.md) y compara los hashes con `SHA256SUMS.txt` de la Release. **Esta distribución no tiene firma oficial de Windows ni certificado Apple Developer ID/notarización:** pueden aparecer advertencias de seguridad. La firma ad hoc de macOS comprueba integridad, sin acreditar al desarrollador. No se necesita desactivar las protecciones globales del equipo.
 
+## SIGNA MCP para asistentes de IA
+
+**SIGNA MCP 0.3.0** es un complemento opcional para Windows 10/11 x64. Permite consultar tus semestres y materias, registrar estudiantes, configurar actividades y cargar notas desde Codex u otro asistente que ejecute servidores MCP locales. La aplicación SIGNA sigue en **1.6.11**.
+
+[Descargar SIGNA MCP 0.3.0 para Windows x64](https://github.com/danielpose1996-stack/SIGNA/releases/tag/mcp-v0.3.0) · [Guía de conexión e instalación](https://github.com/danielpose1996-stack/SIGNA/blob/mcp-v0.3.0/docs/MCP.md)
+
 ## Qué permite hacer
 
 **Actualizaciones integradas:**
