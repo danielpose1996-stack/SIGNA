@@ -36,9 +36,12 @@ Lee [las instrucciones completas](eng/INSTALL.md) y compara los hashes con `SHA2
 
 ## SIGNA MCP para asistentes de IA
 
-**SIGNA MCP 0.3.0** es un complemento opcional para Windows 10/11 x64. Permite consultar tus semestres y materias, registrar estudiantes, configurar actividades y cargar notas desde Codex u otro asistente que ejecute servidores MCP locales. La aplicación SIGNA sigue en **1.6.11**.
+**SIGNA MCP 0.4.0** es un complemento opcional para Windows 10/11 x64, disponible como versión preliminar. Permite consultar semestres y materias, registrar estudiantes, configurar actividades y cargar notas. Esta versión añade la gestión de semanas, el registro individual y masivo de asistencias y la consulta de faltas por corte. SIGNA de escritorio sigue en **1.6.11**.
 
-[Descargar SIGNA MCP 0.3.0 para Windows x64](https://github.com/danielpose1996-stack/SIGNA/releases/tag/mcp-v0.3.0) · [Guía de conexión e instalación](https://github.com/danielpose1996-stack/SIGNA/blob/mcp-v0.3.0/docs/MCP.md)
+- En **Codex**, registra el ejecutable como servidor local de tipo STDIO. [Descargar `SIGNA.MCP.exe`](https://github.com/danielpose1996-stack/SIGNA/releases/download/mcp-v0.4.0/SIGNA.MCP.exe)
+- En **Claude Desktop**, selecciona el paquete desde **Extensiones → Instalar extensión**. [Descargar el paquete `.mcpb`](https://github.com/danielpose1996-stack/SIGNA/releases/download/mcp-v0.4.0/SIGNA-MCP-0.4.0-win-x64.mcpb)
+
+[Notas de la versión preliminar](https://github.com/danielpose1996-stack/SIGNA/releases/tag/mcp-v0.4.0) · [Guía de conexión e instalación](https://github.com/danielpose1996-stack/SIGNA/blob/mcp-v0.4.0/docs/MCP.md)
 
 ## Qué permite hacer
 
