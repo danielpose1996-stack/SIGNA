@@ -450,6 +450,7 @@ public sealed partial class MainViewModel : ObservableObject
         if(FileBusy || Service.IsSaving)throw new AcademicValidationException("Espera a que termine la operación o el guardado antes de actualizar SIGNA.");
         if(allGradeRows.Any(r=>r.HasPendingEdits) || allAttendanceRows.Any(r=>r.HasPendingEdits))
             throw new AcademicValidationException("Hay notas o asistencias pendientes de guardar. Revísalas y guárdalas antes de actualizar SIGNA.");
+        DisableMcp();
         var pause=AutomaticBackups?.Pause();FileBusy=true;
         return new UpdateMaintenance(()=>{FileBusy=false;pause?.Dispose();});
     }
@@ -590,6 +591,7 @@ public sealed partial class MainViewModel : ObservableObject
     }
     private void SwitchCourse(WorkspaceService next,(int Cut,string Page,string Search,string? Student) saved,CourseProjection projection)
     {
+        DisableMcp();
         Service.ChangedDetailed-=OnChanged;Service.RefreshFailed-=OnRefreshFailed;
         Service=next;Service.ChangedDetailed+=OnChanged;Service.RefreshFailed+=OnRefreshFailed;
         searchUpdate.Cancel();selectedCut=saved.Cut;page=saved.Page;search=saved.Search;searchInput=saved.Search;selectedStudent=null;Raise(nameof(SearchInput));

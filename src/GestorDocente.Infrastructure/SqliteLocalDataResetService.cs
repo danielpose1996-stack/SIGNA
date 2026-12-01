@@ -21,9 +21,9 @@ public sealed class SqliteLocalDataResetService(string databasePath,Func<bool>? 
             using var command=db.CreateCommand();command.Transaction=transaction;
             command.CommandText="SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'";
             using(var tables=command.ExecuteReader())
-                while(tables.Read())if(tables.GetString(0) is not ("semesters" or "courses" or "course_workspaces" or "interface_preferences" or "backup_preferences"))
+                while(tables.Read())if(tables.GetString(0) is not ("semesters" or "courses" or "course_workspaces" or "interface_preferences" or "backup_preferences" or "mcp_grade_operations"))
                     throw new AcademicValidationException("El catálogo contiene tablas no reconocidas. No se eliminó ningún dato.");
-            command.CommandText="DELETE FROM course_workspaces; DELETE FROM courses; DELETE FROM semesters; DROP TABLE IF EXISTS interface_preferences; DROP TABLE IF EXISTS backup_preferences";
+            command.CommandText="DROP TABLE IF EXISTS mcp_grade_operations; DELETE FROM course_workspaces; DELETE FROM courses; DELETE FROM semesters; DROP TABLE IF EXISTS interface_preferences; DROP TABLE IF EXISTS backup_preferences";
             command.ExecuteNonQuery();transaction.Commit();
         }
         // El borrado ya fue confirmado. Un fallo de compactación debe recargar igualmente

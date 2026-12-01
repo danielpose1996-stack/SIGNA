@@ -64,7 +64,7 @@ public sealed class GradePastePreview
         return new(source, number, targetId, targetName, rows, rows.Count, rows.Count, replaced);
     }
 
-    private static (AcademicCut Cut, string Name) FindTarget(AcademicWorkspace source, int number, string targetId)
+    internal static (AcademicCut Cut, string Name) FindTarget(AcademicWorkspace source, int number, string targetId)
     {
         var cut = source.Cuts.SingleOrDefault(c => c.Number == number)
             ?? throw new AcademicValidationException("El corte ya no existe.");

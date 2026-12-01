@@ -135,7 +135,8 @@
       "gestordocente.application": {
         "type": "Project",
         "dependencies": {
-          "GestorDocente.Domain": "[1.6.0, )"
+          "GestorDocente.Domain": "[1.6.11, )",
+          "SIGNA.MCP.Contracts": "[1.6.11, )"
         }
       },
       "gestordocente.domain": {
@@ -145,12 +146,15 @@
         "type": "Project",
         "dependencies": {
           "ExcelDataReader": "[3.9.0, )",
-          "GestorDocente.Application": "[1.6.0, )",
+          "GestorDocente.Application": "[1.6.11, )",
           "Microsoft.Data.Sqlite": "[10.0.12, )",
           "SkiaSharp": "[2.88.9, )",
           "SkiaSharp.NativeAssets.Linux": "[2.88.9, )",
           "Velopack": "[1.2.161, )"
         }
+      },
+      "signa.mcp.contracts": {
+        "type": "Project"
       },
       "ExcelDataReader": {
         "type": "CentralTransitive",

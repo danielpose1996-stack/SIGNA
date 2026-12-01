@@ -97,6 +97,7 @@ artifacts/test-results/
 /specs/
 /docs/*
 !/docs/ACTUALIZACIONES.md
+!/docs/MCP.md
 !/docs/manuales/
 /docs/manuales/*
 !/docs/manuales/Manual_de_Usuario_SIGNA.pdf

@@ -1,5 +1,7 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/SIGNA.MCP/SIGNA.MCP.csproj" />
+    <Project Path="src/SIGNA.MCP.Contracts/SIGNA.MCP.Contracts.csproj" />
     <Project Path="src/GestorDocente.Application/GestorDocente.Application.csproj" />
     <Project Path="src/GestorDocente.Desktop/GestorDocente.Desktop.csproj" />
     <Project Path="src/GestorDocente.Domain/GestorDocente.Domain.csproj" />

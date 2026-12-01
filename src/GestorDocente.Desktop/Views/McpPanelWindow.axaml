@@ -1,0 +1,62 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="GestorDocente.Desktop.Views.McpPanelWindow"
+        Title="SIGNA MCP · Asistente local" Width="850" Height="735" MinWidth="610" MinHeight="530"
+        WindowStartupLocation="CenterOwner">
+  <Grid Margin="22" RowDefinitions="Auto,Auto,*,Auto,Auto" RowSpacing="12">
+    <Border Classes="dialog-heading">
+      <StackPanel Spacing="5">
+        <TextBlock Text="SIGNA MCP" FontSize="23" FontWeight="SemiBold" />
+        <TextBlock Text="{Binding Course}" TextWrapping="Wrap" FontWeight="SemiBold" />
+        <TextBlock Text="{Binding State}" TextWrapping="Wrap" Classes="muted" />
+      </StackPanel>
+    </Border>
+    <StackPanel Grid.Row="1" Spacing="6">
+      <TextBlock Text="La sesión permite consultar esta materia. Autoriza datos nominales solo si puedes compartirlos con el proveedor del asistente." TextWrapping="Wrap" />
+      <WrapPanel Orientation="Horizontal">
+        <CheckBox IsChecked="{Binding Names,Mode=TwoWay}" IsEnabled="{Binding CanEnable}" Content="Compartir nombres de estudiantes" Margin="0,0,12,0" />
+        <CheckBox IsChecked="{Binding Import,Mode=TwoWay}" IsEnabled="{Binding CanPermitImport}" Content="Recibir propuestas de notas" />
+      </WrapPanel>
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <Button Content="Habilitar sesión" Command="{Binding EnableCommand}" Classes="primary" />
+        <Button Content="Desconectar" Command="{Binding DisableCommand}" />
+      </StackPanel>
+    </StackPanel>
+
+    <Grid Grid.Row="2" RowDefinitions="Auto,*" RowSpacing="6">
+      <StackPanel Spacing="2">
+        <TextBlock Text="{Binding Destination}" FontWeight="SemiBold" TextWrapping="Wrap" />
+        <TextBlock Text="{Binding ReviewTotals}" Classes="muted" TextWrapping="Wrap" />
+      </StackPanel>
+      <DataGrid Grid.Row="1" IsVisible="{Binding HasReview}" ItemsSource="{Binding Rows}"
+                AutoGenerateColumns="False" CanUserSortColumns="False" IsReadOnly="True">
+        <DataGrid.Columns>
+          <DataGridTextColumn Header="Estudiante" Binding="{Binding Name}" Width="*" MinWidth="160" />
+          <DataGridTextColumn Header="Documento (local)" Binding="{Binding Document}" Width="145" />
+          <DataGridTextColumn Header="Nota actual" Binding="{Binding Before}" Width="110" />
+          <DataGridTextColumn Header="Nota propuesta" Binding="{Binding After}" Width="120" />
+        </DataGrid.Columns>
+      </DataGrid>
+      <ScrollViewer Grid.Row="1" IsVisible="{Binding !HasReview}" VerticalScrollBarVisibility="Auto">
+        <StackPanel Spacing="4">
+          <TextBlock Text="Actividad reciente de esta materia" FontWeight="SemiBold" />
+          <ItemsControl ItemsSource="{Binding History}">
+            <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" Margin="0,3" /></DataTemplate></ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </ScrollViewer>
+    </Grid>
+
+    <StackPanel Grid.Row="3" Spacing="5">
+      <CheckBox IsVisible="{Binding HasReview}" IsChecked="{Binding Confirmed,Mode=TwoWay}">
+        <TextBlock Text="Revisé el destino y las notas de este lote." TextWrapping="Wrap" />
+      </CheckBox>
+      <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+    </StackPanel>
+    <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+      <Button Content="Deshacer último lote" IsEnabled="{Binding CanUndo}" IsVisible="{Binding !HasReview}" Click="Undo" />
+      <Button Content="Rechazar lote" IsVisible="{Binding HasReview}" Command="{Binding RejectCommand}" />
+      <Button Content="Aprobar y guardar" Classes="primary" IsVisible="{Binding HasReview}" Command="{Binding ApproveCommand}" />
+      <Button Content="Cerrar" Click="ClosePanel" />
+    </StackPanel>
+  </Grid>
+</Window>

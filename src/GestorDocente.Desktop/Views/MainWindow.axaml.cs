@@ -16,7 +16,7 @@ public partial class MainWindow : Window
         SizeChanged+=(_,e)=>Classes.Set("short",e.NewSize.Height<760);
         Closing+=FinishBackupsBeforeClosing;
         Opened+=(_,_)=>{if(observed?.IsHome==true)_=observed.Dashboard.RefreshAsync();if(observed is {} model)_=model.Updates.CheckAsync(automatic:true);};
-        Closed+=(_,_)=>{observed?.Dashboard.Suspend();observed?.Updates.Cancel();observed?.ReleaseAutomaticBackups();};
+        Closed+=(_,_)=>{observed?.DisableMcp();observed?.Dashboard.Suspend();observed?.Updates.Cancel();observed?.ReleaseAutomaticBackups();};
     }
     private async void FinishBackupsBeforeClosing(object? sender,WindowClosingEventArgs e)
     {
@@ -27,6 +27,7 @@ public partial class MainWindow : Window
         if(model.Service.IsSaving || model.Appearance.IsBusy){e.Cancel=true;model.Message="Espera a que termine el guardado antes de cerrar SIGNA.";return;}
         e.Cancel=true;if(closingBackup)return;closingBackup=true;
         model.SetClosingForBackup(true);
+        model.DisableMcp();
         try
         {
             await model.StopAutomaticBackupsAsync(flushPending:!model.Updates.IsInstalling);
@@ -51,7 +52,7 @@ public partial class MainWindow : Window
         if(observed is not null)observed.SemesterDeletionRequested-=DeleteSemester;
         if(observed is not null)observed.StudentListDeletionRequested-=DeleteStudentList;
         if(observed is not null) {observed.PropertyChanged-=OnModelPropertyChanged;observed.ConfigurationRequested-=OpenConfiguration;observed.CutWeightsRequested-=OpenCutWeights;observed.CutDeletionRequested-=DeleteCut;observed.CatalogEditorRequested-=OpenCatalog;observed.CourseEditionRequested-=EditCourse;observed.CourseDeletionRequested-=DeleteCourse;observed.WeekEditorRequested-=OpenWeeks;observed.RecoveryRequested-=OpenRecovery;observed.ImportRequested-=OpenImport;observed.StudentEditorRequested-=AddStudent;observed.StudentDetailsRequested-=ViewStudentDetails;observed.ExportRequested-=ExportReport;observed.AttendancePdfRequested-=ExportAttendancePdf;observed.NotesPdfRequested-=ExportNotesPdf;observed.BackupRequested-=CreateBackup;observed.RestoreRequested-=RestoreBackup;observed.BackupFolderRequested-=ChooseBackupFolder;observed.LocalDataResetRequested-=ClearLocalData;}
-        if(observed is {} previous){_ = previous.StopAutomaticBackupsAsync(false);previous.ReleaseAutomaticBackups();}
+        if(observed is {} previous){previous.DisableMcp();_ = previous.StopAutomaticBackupsAsync(false);previous.ReleaseAutomaticBackups();}
         observed=DataContext as MainViewModel;
         if(observed is not null){observed.CutLockRequested+=ToggleCutLock;observed.GradeCopyRequested+=CopyGradesToClipboard;}
         if(observed is not null){observed.CutsConfigurationRequested+=OpenCutsConfiguration;observed.ConsolidatedPdfRequested+=ExportConsolidatedPdf;}
@@ -336,6 +337,7 @@ public partial class MainWindow : Window
             if(!await new ConfirmWindow(question,"Restaurar respaldo",scrollable:true){Width=620,Height=300}.ShowDialog<bool>(this))
             {model.BackupStatus="Restauración cancelada. Los datos actuales se conservan.";return;}
             model.BackupStatus="Guardando copia preventiva y restaurando…";
+            await model.StopMcpAsync();
             var result=await Task.Run(()=>backup.Restore(path,password));replaced=true;
             var next=await App.CreateProductionViewModelAsync();DataContext=next;next.NavigateCommand.Execute("Respaldos");
             next.BackupStatus=result.PreviousCopyWasRaw ?
@@ -361,6 +363,7 @@ public partial class MainWindow : Window
             if(!await new ConfirmWindow(question,"Limpiar datos",scrollable:true){Width=640,Height=350}.ShowDialog<bool>(this))
             {model.BackupStatus="Limpieza cancelada. Todos los datos se conservan.";return;}
             model.BackupStatus="Limpiando los datos de este equipo…";
+            await model.StopMcpAsync();
             var result=await Task.Run(()=>reset.Reset(confirmed:true));cleared=true;
             var next=await App.CreateProductionViewModelAsync();DataContext=next;next.NavigateCommand.Execute("Respaldos");
             next.BackupStatus=string.IsNullOrEmpty(result.Warning) ? "Datos locales eliminados. Tus respaldos se conservaron. Puedes empezar de nuevo o restaurar una copia." : result.Warning;

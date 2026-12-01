@@ -268,19 +268,27 @@ public sealed partial class WorkspaceService
         if(!confirmed)throw new AcademicValidationException("Revisa y confirma la vista previa antes de guardar las notas.");
         if(!ReferenceEquals(preview.Source,Current))throw new AcademicValidationException("La materia cambió desde la vista previa. Cierra y vuelve a abrir Pegar notas para revisar el orden y las notas actuales.");
         if(!preview.CanSave)throw new AcademicValidationException(preview.Validation);
-        var rows=preview.Rows.ToArray();var ids=rows.Select(r=>r.StudentId).ToHashSet();
-        return ChangeAsync(preview.Cut,cut=>
+        var rows=preview.Rows.Select(row=>(row.StudentId,row.Grade)).ToArray();
+        return ChangeAsync(preview.Cut,cut=>ReplaceGradeColumn(cut,preview.TargetId,rows),
+            new(WorkspaceChangeKind.GradesBatch,preview.Cut,ActivityId:preview.TargetId));
+    }
+    private static void ReplaceGradeColumn(AcademicCut cut,string targetId,IEnumerable<(string StudentId,decimal? Grade)> changes)
+    {
+        var rows=changes.ToDictionary(row=>row.StudentId,row=>row.Grade);
+        cut.Grades.RemoveAll(grade=>grade.ActivityId==targetId && rows.ContainsKey(grade.StudentId));
+        foreach(var (studentId,grade) in rows)
         {
-            cut.Grades.RemoveAll(g=>g.ActivityId==preview.TargetId && ids.Contains(g.StudentId));
-            foreach(var row in rows){AcademicRules.ValidateGrade(row.Grade!.Value);cut.Grades.Add(new(row.StudentId,preview.TargetId,row.Grade.Value));}
-        },new(WorkspaceChangeKind.GradesBatch,preview.Cut,ActivityId:preview.TargetId));
+            if(grade is not decimal value)continue;
+            AcademicRules.ValidateGrade(value);
+            cut.Grades.Add(new(studentId,targetId,value));
+        }
     }
     public Task ConfigureAttendanceGradingAsync(int number,AttendanceGradePolicy policy)
     {
         policy.Validate();
         return ChangeAsync(number,cut=>cut.AttendanceGrading=policy,new(WorkspaceChangeKind.AttendanceGrading,number));
     }
-    private async Task ChangeAsync(int number,Action<AcademicCut> action,WorkspaceChange change,Func<AcademicCut,bool>? unchanged=null,bool changingLock=false)
+    private async Task ChangeAsync(int number,Action<AcademicCut> action,WorkspaceChange change,Func<AcademicCut,bool>? unchanged=null,bool changingLock=false,Action<AcademicWorkspace>? persist=null)
     {
         EnsureWritable();if(!changingLock)EnsureCutEditable(number);_=Cut(number);var source=Current;configurationSaving=true;
         try
@@ -288,7 +296,8 @@ public sealed partial class WorkspaceService
             var result=await Task.Run(()=>
             {
                 if(unchanged?.Invoke(source.Cuts.Single(x=>x.Number==number))==true)return (Next:source,Changed:false);
-                var next=Clone(source);action(next.Cuts.Single(x=>x.Number==number));WorkspaceIntegrity.Validate(next);store.Save(next);
+                var next=Clone(source);action(next.Cuts.Single(x=>x.Number==number));WorkspaceIntegrity.Validate(next);
+                (persist ?? store.Save)(next);
                 return (Next:next,Changed:true);
             });
             if(!result.Changed)return;
