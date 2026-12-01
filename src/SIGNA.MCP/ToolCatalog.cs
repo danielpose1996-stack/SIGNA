@@ -3,7 +3,7 @@ using ModelContextProtocol.Protocol;
 
 namespace Signa.Mcp;
 
-internal static class ToolCatalog
+internal static partial class ToolCatalog
 {
     public static Dictionary<string, Tool> Create() => new[]
     {
@@ -88,7 +88,7 @@ internal static class ToolCatalog
             """{"operationId":{"type":"string","format":"uuid"}}""", """ "operationId" """),
         Tool(McpTools.Undo, "Deshace el lote indicado solo si el docente lo pide, el corte sigue abierto y su revisión no cambió.",
             """{"operationId":{"type":"string","format":"uuid"}}""", """ "operationId" """)
-    }.ToDictionary(tool => tool.Name, StringComparer.Ordinal);
+    }.Concat(AttendanceTools()).ToDictionary(tool => tool.Name, StringComparer.Ordinal);
 
     private static Tool Tool(string name, string description, string properties, string required)
     {

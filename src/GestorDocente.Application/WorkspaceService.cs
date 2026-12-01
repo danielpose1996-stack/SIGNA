@@ -376,11 +376,12 @@ public sealed partial class WorkspaceService
         Change(number,cut=>CreateWeek(cut,kind,date,markAllPresent,Current.Students),new(WorkspaceChangeKind.Structure,number));
     public Task AddWeekAsync(int number,WeekKind kind=WeekKind.Class,DateOnly? date=null,bool markAllPresent=false)=>
         ChangeAsync(number,cut=>CreateWeek(cut,kind,date,markAllPresent,Current.Students),new(WorkspaceChangeKind.Structure,number));
-    private static void CreateWeek(AcademicCut cut,WeekKind kind,DateOnly? date,bool markAllPresent,IReadOnlyList<Student> students)
+    private static int CreateWeek(AcademicCut cut,WeekKind kind,DateOnly? date,bool markAllPresent,IReadOnlyList<Student> students)
     {
         AcademicRules.ValidateWeekCount(cut.Weeks.Count);if(!Enum.IsDefined(kind))throw new AcademicValidationException("Selecciona semana de clase o actividades.");
         var next=cut.Weeks.Concat(cut.RemovedWeeks).Select(w=>w.Number).DefaultIfEmpty(0).Max()+1;cut.Weeks.Add(new(next,kind,date));
         if(markAllPresent)cut.Attendance.AddRange(students.Select(student=>new AttendanceEntry(student.Id,next,AttendanceState.Present)));
+        return next;
     }
     public Task EditWeekAsync(int number,int week,WeekKind kind,DateOnly? date)=>ChangeAsync(number,cut=>
     {
@@ -431,7 +432,7 @@ public sealed partial class WorkspaceService
         EnsureCutEditable(number);
         StudentExists(studentId);
         if(!Cut(number).Weeks.Any(x=>x.Number==week)) throw new AcademicValidationException("La semana no existe en este corte.");
-        if(state is not null && (!Enum.IsDefined(state.Value) || state==AttendanceState.NoClass)) throw new AcademicValidationException("Selecciona P, A, J o T; para períodos sin clase, omite la semana.");
+        ValidateAttendanceState(state);
         if(Cut(number).Attendance.SingleOrDefault(x=>x.StudentId==studentId && x.WeekNumber==week)?.State==state)return;
         Change(number,cut=> {cut.Attendance.RemoveAll(x=>x.StudentId==studentId && x.WeekNumber==week);if(state is not null)cut.Attendance.Add(new(studentId,week,state.Value));},new(WorkspaceChangeKind.Attendance,number,studentId,Week:week,Attendance:state));
     }
@@ -439,9 +440,14 @@ public sealed partial class WorkspaceService
     {
         StudentExists(studentId);
         if(!Cut(number).Weeks.Any(x=>x.Number==week))throw new AcademicValidationException("La semana no existe en este corte.");
-        if(state is not null && (!Enum.IsDefined(state.Value) || state==AttendanceState.NoClass))throw new AcademicValidationException("Selecciona P, A, J o T; para períodos sin clase, omite la semana.");
+        ValidateAttendanceState(state);
         return ChangeAsync(number,cut=>{cut.Attendance.RemoveAll(x=>x.StudentId==studentId && x.WeekNumber==week);if(state is not null)cut.Attendance.Add(new(studentId,week,state.Value));},
             new(WorkspaceChangeKind.Attendance,number,studentId,Week:week,Attendance:state),
             cut=>cut.Attendance.SingleOrDefault(x=>x.StudentId==studentId && x.WeekNumber==week)?.State==state);
+    }
+    private static void ValidateAttendanceState(AttendanceState? state)
+    {
+        if(state is not null && (!Enum.IsDefined(state.Value) || state==AttendanceState.NoClass))
+            throw new AcademicValidationException("Selecciona P, A, J o T; para períodos sin clase, omite la semana.");
     }
 }

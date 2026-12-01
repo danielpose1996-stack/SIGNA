@@ -37,6 +37,13 @@ public sealed partial class McpAcademicTools(IMcpCatalogStore store)
                 McpTools.CreateCourse => CreateCourse(Parse<McpCreateCourseArgs>(request)),
                 McpTools.RegisterStudents => await RegisterStudentsAsync(Parse<McpRegisterStudentsArgs>(request)),
                 McpTools.CreateActivities => await CreateActivitiesAsync(Parse<McpCreateActivitiesArgs>(request)),
+                McpTools.Attendance => Attendance(Parse<McpAttendanceArgs>(request)),
+                McpTools.CreateAttendanceWeek => await CreateWeekAsync(Parse<McpCreateWeekArgs>(request)),
+                McpTools.UpdateAttendanceWeek => await UpdateWeekAsync(Parse<McpUpdateWeekArgs>(request)),
+                McpTools.AttendanceWeekStatus => await SetWeekStatusAsync(Parse<McpWeekStatusArgs>(request)),
+                McpTools.RecordAttendance => await RecordAttendanceAsync(Parse<McpRecordAttendanceArgs>(request)),
+                McpTools.AttendanceGrading => await ConfigureAttendanceGradingAsync(Parse<McpAttendanceGradingArgs>(request)),
+                McpTools.AttendanceConsolidated => AttendanceConsolidated(Parse<McpAttendanceConsolidatedArgs>(request)),
                 _ => McpWireReply.Fail("Herramienta no reconocida.")
             };
         }
@@ -127,9 +134,7 @@ public sealed partial class McpAcademicTools(IMcpCatalogStore store)
     {
         var id = ResolveCourse(args.CourseRef);
         var snapshot = store.ReadMcpCourse(id);
-        var students = Page(snapshot.Workspace.Students
-            .OrderBy(student => student.FullName, StringComparer.OrdinalIgnoreCase)
-            .ThenBy(student => student.Id, StringComparer.Ordinal), args.Offset);
+        var students = StudentPage(snapshot.Workspace, args.Offset);
         return McpWireReply.Ok(new
         {
             rosterVersion = EditVersion(snapshot.Workspace, snapshot.Revision),
@@ -257,6 +262,8 @@ public sealed partial class McpAcademicTools(IMcpCatalogStore store)
         request.Arguments.Deserialize<T>(McpWire.Json) ?? throw new JsonException();
     private static T[] Page<T>(IEnumerable<T> values, int offset) =>
         offset >= 0 ? values.Skip(offset).Take(PageSize + 1).ToArray() : throw new AcademicValidationException("La posición debe ser mayor o igual a cero.");
+    private static Student[] StudentPage(AcademicWorkspace workspace, int offset) => Page(workspace.Students
+        .OrderBy(student => student.FullName, StringComparer.OrdinalIgnoreCase).ThenBy(student => student.Id, StringComparer.Ordinal), offset);
     private static int? NextOffset(int offset, int count) => count > PageSize ? offset + PageSize : null;
     private static string CourseField(string? raw, int max, string label, bool optional = false)
     {

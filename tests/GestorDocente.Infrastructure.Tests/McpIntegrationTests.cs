@@ -9,7 +9,7 @@ using Xunit;
 
 namespace GestorDocente.Infrastructure.Tests;
 
-public sealed class McpIntegrationTests
+public sealed partial class McpIntegrationTests
 {
     [Fact]
     public async Task A_new_course_can_register_students_create_activities_and_load_grades_entirely_via_mcp()

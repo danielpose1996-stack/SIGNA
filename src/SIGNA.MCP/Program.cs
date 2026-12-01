@@ -10,7 +10,7 @@ using Signa.Mcp;
 
 if (!OperatingSystem.IsWindows())
 {
-    Console.Error.WriteLine("La prueba de concepto de SIGNA MCP requiere Windows.");
+    Console.Error.WriteLine("Esta distribución de SIGNA MCP requiere Windows.");
     return 1;
 }
 
@@ -22,7 +22,7 @@ McpAcademicTools? academicTools = null;
 var tools = ToolCatalog.Create();
 var options = new McpServerOptions
 {
-    ServerInfo = new() { Name = "signa", Title = "SIGNA MCP Server", Version = "0.3.0" },
+    ServerInfo = new() { Name = "signa", Title = "SIGNA MCP Server", Version = typeof(ToolCatalog).Assembly.GetName().Version!.ToString(3) },
     Handlers = new()
     {
         ListToolsHandler = (_, _) => ValueTask.FromResult(new ListToolsResult { Tools = tools.Values.ToArray() }),
