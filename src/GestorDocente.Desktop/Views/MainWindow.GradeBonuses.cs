@@ -4,13 +4,13 @@ namespace GestorDocente.Desktop.Views;
 
 public partial class MainWindow
 {
-    internal async Task OpenGradeBonusAsync(string groupId)
+    internal async Task OpenGradeBonusAsync(string? groupId=null)
     {
         if(observed is not {} model || model.FileBusy || model.Service.IsSaving)return;
         try
         {
             using var operation=model.BeginCutConfiguration();
-            var dialog=new GradeBonusWindow {DataContext=new GradeBonusViewModel(model.Service,model.SelectedCut,groupId)};
+            var dialog=new GradeBonusWindow {DataContext=new GradeBonusPanelViewModel(model.Service,model.SelectedCut,groupId)};
             ModalOverlay.IsVisible=true;
             try{await dialog.ShowDialog(this);}
             finally{ModalOverlay.IsVisible=false;}

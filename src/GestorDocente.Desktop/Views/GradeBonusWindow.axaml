@@ -1,52 +1,73 @@
 <Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="GestorDocente.Desktop.Views.GradeBonusWindow"
-        Title="Bonificación de notas — SIGNA" Width="760" Height="620" MinWidth="580" MinHeight="480" WindowStartupLocation="CenterOwner">
-  <Grid Margin="22" RowDefinitions="Auto,Auto,Auto,*,Auto,Auto" RowSpacing="10">
+        Title="Bonificación de notas — SIGNA" Width="980" Height="640" MinWidth="760" MinHeight="480" WindowStartupLocation="CenterOwner">
+  <Grid Margin="18" RowDefinitions="Auto,*,Auto" RowSpacing="10">
     <Border Classes="dialog-heading">
       <StackPanel Spacing="4">
         <TextBlock Text="Bonificación de notas" FontSize="23" FontWeight="SemiBold" />
-        <TextBlock Text="{Binding ActivityName}" FontWeight="SemiBold" TextWrapping="Wrap" />
         <TextBlock Text="{Binding Context}" Classes="muted" TextWrapping="Wrap" />
       </StackPanel>
     </Border>
-    <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="8">
-      <StackPanel Spacing="4">
-        <CheckBox Content="Activar bonificación" IsChecked="{Binding Enabled,Mode=TwoWay}" IsEnabled="{Binding CanConfigure}" />
-        <TextBlock Text="Corte bloqueado · solo consulta" IsVisible="{Binding IsLocked}" Classes="muted" FontSize="12" />
-      </StackPanel>
-      <TextBox Grid.Column="1" Width="208" VerticalAlignment="Center" Text="{Binding Search,Mode=TwoWay}" Watermark="Buscar estudiante…" AutomationProperties.Name="Buscar estudiante" />
+    <TextBlock Grid.Row="1" IsVisible="{Binding !HasActivities}" Text="Este corte todavía no tiene actividades. Puedes agregarlas desde Actividades y porcentajes." Classes="muted" TextWrapping="Wrap" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="16" />
+    <Grid Grid.Row="1" ColumnDefinitions="180,*" ColumnSpacing="12" IsVisible="{Binding HasActivities}">
+      <Border Classes="card" Padding="8">
+        <Grid RowDefinitions="Auto,*,Auto" RowSpacing="6">
+          <TextBlock Text="Actividades del corte" FontWeight="SemiBold" Margin="4,2" />
+          <ListBox Grid.Row="1" x:Name="GradeBonusActivities" ItemsSource="{Binding Activities}" SelectedItem="{Binding SelectedActivity,Mode=TwoWay}"
+                   IsEnabled="{Binding CanChooseActivity}" AutomationProperties.Name="Actividades del corte">
+            <ListBox.ItemTemplate>
+              <DataTemplate><TextBlock Text="{Binding Name}" TextWrapping="Wrap" /></DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+          <TextBlock Grid.Row="2" IsVisible="{Binding HasDraft}" Text="Guarda o descarta los cambios antes de elegir otra actividad." Classes="muted" FontSize="12" TextWrapping="Wrap" Margin="4,0" />
+        </Grid>
+      </Border>
+      <Grid Grid.Column="1" DataContext="{Binding Editor}" RowDefinitions="Auto,Auto,Auto,*,Auto" RowSpacing="8">
+        <TextBlock Text="{Binding ActivityName}" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap" />
+        <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+          <StackPanel Spacing="4">
+            <CheckBox Content="Activar bonificación" IsChecked="{Binding Enabled,Mode=TwoWay}" IsEnabled="{Binding CanConfigure}" />
+            <TextBlock Text="Corte bloqueado · solo consulta" IsVisible="{Binding IsLocked}" Classes="muted" FontSize="12" />
+          </StackPanel>
+          <TextBox Grid.Column="1" Width="208" VerticalAlignment="Center" Text="{Binding Search,Mode=TwoWay}" Watermark="Buscar estudiante…" AutomationProperties.Name="Buscar estudiante" />
+        </Grid>
+        <StackPanel Grid.Row="2" Spacing="4">
+          <WrapPanel>
+            <TextBox Width="116" Margin="0,0,8,0" MaxLength="32" Text="{Binding GroupInput,Mode=TwoWay}" Watermark="Ej. 0,5" AutomationProperties.Name="Puntos de bonificación grupal" IsEnabled="{Binding CanEditRows}" />
+            <Button Margin="0,0,8,0" Content="Aplicar al grupo" Command="{Binding ApplyToGroupCommand}" />
+            <Button Content="Quitar del grupo" Command="{Binding ClearGroupCommand}" />
+          </WrapPanel>
+          <TextBlock Text="{Binding GroupScope}" Classes="muted" FontSize="12" TextWrapping="Wrap" />
+        </StackPanel>
+        <DataGrid Grid.Row="3" x:Name="GradeBonusTable" ItemsSource="{Binding VisibleRows}" AutoGenerateColumns="False" IsReadOnly="True" CanUserSortColumns="False" RowHeight="NaN" HorizontalScrollBarVisibility="Auto">
+          <DataGrid.Columns>
+            <DataGridTextColumn Header="Estudiante" Binding="{Binding Name}" Width="*" MinWidth="180" />
+            <DataGridTextColumn Header="Original" Binding="{Binding OriginalText}" Width="99" />
+            <DataGridTemplateColumn Header="Bonificación" Width="136">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate>
+                  <StackPanel Margin="4,2" Spacing="1">
+                    <TextBox Text="{Binding Input,Mode=TwoWay}" Watermark="—" MaxLength="32" IsEnabled="{Binding CanEdit}" AutomationProperties.Name="Puntos de bonificación individual" />
+                    <TextBlock Text="{Binding Validation}" Classes="error" IsVisible="{Binding !IsValid}" FontSize="11" TextWrapping="Wrap" />
+                  </StackPanel>
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+            <DataGridTextColumn Header="Resultado" Binding="{Binding FinalText}" Width="108" />
+          </DataGrid.Columns>
+        </DataGrid>
+        <StackPanel Grid.Row="4" Spacing="3">
+          <TextBlock Text="Vacía el campo para quitar una asignación. El resultado de la actividad se limita a 5,0." Classes="muted" FontSize="12" TextWrapping="Wrap" />
+          <TextBlock Text="{Binding Error}" Classes="error" TextWrapping="Wrap" />
+        </StackPanel>
+      </Grid>
     </Grid>
-    <StackPanel Grid.Row="2" Spacing="4">
-      <WrapPanel>
-        <TextBox Width="116" Margin="0,0,8,0" MaxLength="32" Text="{Binding GroupInput,Mode=TwoWay}" Watermark="Ej. 0,5" AutomationProperties.Name="Puntos de bonificación grupal" IsEnabled="{Binding CanEditRows}" />
-        <Button Margin="0,0,8,0" Content="Aplicar al grupo" Command="{Binding ApplyToGroupCommand}" />
-        <Button Content="Quitar del grupo" Command="{Binding ClearGroupCommand}" />
-      </WrapPanel>
-      <TextBlock Text="{Binding GroupScope}" Classes="muted" FontSize="12" TextWrapping="Wrap" />
-    </StackPanel>
-    <DataGrid Grid.Row="3" x:Name="GradeBonusTable" ItemsSource="{Binding VisibleRows}" AutoGenerateColumns="False" IsReadOnly="True" CanUserSortColumns="False" RowHeight="NaN" HorizontalScrollBarVisibility="Auto">
-      <DataGrid.Columns>
-        <DataGridTextColumn Header="Estudiante" Binding="{Binding Name}" Width="*" MinWidth="180" />
-        <DataGridTextColumn Header="Original" Binding="{Binding OriginalText}" Width="99" />
-        <DataGridTemplateColumn Header="Bonificación" Width="136">
-          <DataGridTemplateColumn.CellTemplate>
-            <DataTemplate>
-              <StackPanel Margin="4,2" Spacing="1">
-                <TextBox Text="{Binding Input,Mode=TwoWay}" Watermark="—" MaxLength="32" IsEnabled="{Binding CanEdit}" AutomationProperties.Name="Puntos de bonificación individual" />
-                <TextBlock Text="{Binding Validation}" Classes="error" IsVisible="{Binding !IsValid}" FontSize="11" TextWrapping="Wrap" />
-              </StackPanel>
-            </DataTemplate>
-          </DataGridTemplateColumn.CellTemplate>
-        </DataGridTemplateColumn>
-        <DataGridTextColumn Header="Resultado" Binding="{Binding FinalText}" Width="108" />
-      </DataGrid.Columns>
-    </DataGrid>
-    <StackPanel Grid.Row="4" Spacing="3">
-      <TextBlock Text="Vacía el campo para quitar una asignación. El resultado de la actividad se limita a 5,0." Classes="muted" FontSize="12" TextWrapping="Wrap" />
-      <TextBlock Text="{Binding Error}" Classes="error" TextWrapping="Wrap" />
-    </StackPanel>
-    <StackPanel Grid.Row="5" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-      <Button Content="Cerrar" Click="Dismiss" IsEnabled="{Binding !IsSaving}" />
-      <Button Content="Guardar bonificación" Classes="primary" Click="Save" IsEnabled="{Binding CanSave}" />
-    </StackPanel>
+    <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+      <TextBlock Text="{Binding Status}" Classes="muted" TextWrapping="Wrap" VerticalAlignment="Center" />
+      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+        <Button Content="Cerrar" Click="Dismiss" IsEnabled="{Binding !IsSaving}" />
+        <Button Content="Descartar cambios" Click="Discard" IsVisible="{Binding CanDiscardDraft}" />
+        <Button Content="Guardar bonificación" Classes="primary" Click="Save" IsVisible="{Binding HasActivities}" IsEnabled="{Binding Editor.CanSave}" />
+      </StackPanel>
+    </Grid>
   </Grid>
 </Window>

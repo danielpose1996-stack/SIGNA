@@ -49,19 +49,23 @@ public sealed class GradeBonusViewModel : ObservableObject
     private readonly string groupId;
     private readonly GradeBonusRow[] rows;
     private readonly HashSet<GradeBonusRow> invalid=[];
-    private bool enabled,saving,batchEdit;
+    private bool enabled,saving,batchEdit,hasDraft;
     private string groupInput="",search="",error="";
 
     public string ActivityName{get;}
-    public string Context{get;}
     public string GroupScope=>$"{rows.Length} estudiantes en esta materia. El valor grupal reemplaza sus puntos en el borrador.";
     public bool IsLocked=>service.Cut(cut).IsLocked;
     public bool CanConfigure=>!IsLocked && !IsSaving;
     public bool CanEditRows=>CanConfigure && Enabled;
-    public bool CanSave=>CanConfigure && invalid.Count==0;
+    public bool CanSave=>CanConfigure && HasDraft && invalid.Count==0;
+    public bool HasDraft
+    {
+        get=>hasDraft;
+        private set{if(Set(ref hasDraft,value))Raise(nameof(CanSave));}
+    }
     public bool IsSaving{get=>saving;private set{if(Set(ref saving,value))UpdateState();}}
     public string Error{get=>error;private set=>Set(ref error,value);}
-    public bool Enabled{get=>enabled;set{if(CanConfigure && Set(ref enabled,value))UpdateState();}}
+    public bool Enabled{get=>enabled;set{if(CanConfigure && Set(ref enabled,value)){HasDraft=true;UpdateState();}}}
     public string GroupInput{get=>groupInput;set{if(Set(ref groupInput,value))ApplyToGroupCommand.Refresh();}}
     public string Search{get=>search;set{if(Set(ref search,value))Raise(nameof(VisibleRows));}}
     public IEnumerable<GradeBonusRow> VisibleRows=>string.IsNullOrWhiteSpace(Search) ? rows : rows.Where(row=>row.Name.Contains(Search.Trim(),StringComparison.OrdinalIgnoreCase)).ToArray();
@@ -73,7 +77,7 @@ public sealed class GradeBonusViewModel : ObservableObject
         this.service=service;this.cut=cut;this.groupId=groupId;source=service.Current;
         var data=service.Cut(cut);
         var group=data.Groups.Single(g=>g.Id==groupId);
-        ActivityName=group.Name;Context=$"{source.CourseName} · {data.Label}";
+        ActivityName=group.Name;
         var bonus=data.Bonuses.SingleOrDefault(item=>item.GroupId==groupId);
         enabled=bonus?.Enabled ?? false;
         var assigned=bonus?.Entries.ToDictionary(entry=>entry.StudentId,entry=>(decimal?)entry.Points);
@@ -90,6 +94,7 @@ public sealed class GradeBonusViewModel : ObservableObject
     {
         if(batchEdit)return;
         if(row.IsValid)invalid.Remove(row);else invalid.Add(row);
+        HasDraft=true;
         Raise(nameof(CanSave));
     }
     private void SetGroupInput(string input)
@@ -97,7 +102,7 @@ public sealed class GradeBonusViewModel : ObservableObject
         batchEdit=true;
         try{foreach(var row in rows)row.Input=input;}
         finally{batchEdit=false;}
-        invalid.Clear();Raise(nameof(CanSave));
+        invalid.Clear();HasDraft=true;Raise(nameof(CanSave));
     }
     private void UpdateState()
     {

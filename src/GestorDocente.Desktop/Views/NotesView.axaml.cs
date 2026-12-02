@@ -3,6 +3,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
 using Avalonia.Data;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using GestorDocente.Desktop.Controls;
@@ -82,7 +83,8 @@ public partial class NotesView : UserControl
         columnLayout=new(GradesTable,observed.Service.Current.Students);
     }
     private static DataGridTemplateColumn Text(string title,string path,double width)=>TablePresentation.Text(title,path,width);
-    private async void OpenBonus(string id)
+    private void OpenGradeBonusPanel(object? sender,RoutedEventArgs args)=>OpenBonus();
+    private async void OpenBonus(string? id=null)
     {
         if(TopLevel.GetTopLevel(this) is MainWindow window)await window.OpenGradeBonusAsync(id);
     }
