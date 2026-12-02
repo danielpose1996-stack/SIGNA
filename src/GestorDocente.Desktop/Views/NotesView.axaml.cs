@@ -1,7 +1,10 @@
 using System.ComponentModel;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
 using Avalonia.Data;
+using Avalonia.Layout;
+using Avalonia.Media;
 using GestorDocente.Desktop.Controls;
 using GestorDocente.Desktop.ViewModels;
 using GestorDocente.Domain;
@@ -47,7 +50,11 @@ public partial class NotesView : UserControl
         {
             var id=group.Id;
             var title=$"{group.Name}\n{group.Weight:0.##} %";
-            GradesTable.Columns.Add(new DataGridTemplateColumn {Header=TablePresentation.GradeHeader(title,id,observed),Width=new(TablePresentation.HeaderWidth(title)),CellTemplate=new FuncDataTemplate<GradeRowViewModel>((row,_)=>new GradeEditor {DataContext=row!.Cells[id]})});
+            GradesTable.Columns.Add(new DataGridTemplateColumn
+            {
+                Header=TablePresentation.GradeHeader(title,id,observed,()=>OpenBonus(group.Id)),Width=new(TablePresentation.HeaderWidth(title)),
+                CellTemplate=new FuncDataTemplate<GradeRowViewModel>((row,_)=>WithBonus(new GradeEditor{DataContext=row!.Cells[id]},row.GroupResult(group)))
+            });
             continue;
         }
         foreach(var activity in group.Activities)
@@ -57,11 +64,38 @@ public partial class NotesView : UserControl
             GradesTable.Columns.Add(new DataGridTemplateColumn {Header=TablePresentation.GradeHeader(title,id,observed),Width=new(TablePresentation.HeaderWidth(title)),CellTemplate=new FuncDataTemplate<GradeRowViewModel>((row,_)=>new GradeEditor {DataContext=row!.Cells[id]})});
         }
         var averageTitle=$"Promedio{(group.UseWeightedAverage ? " ponderado" : "")} {group.Name}\n{group.Weight:0.##} %";
-        GradesTable.Columns.Add(Text(averageTitle,$"GroupTotals[{group.Id}]",TablePresentation.HeaderWidth(averageTitle)));
+        GradesTable.Columns.Add(new DataGridTemplateColumn
+        {
+                Header=TablePresentation.GroupAverageHeader(averageTitle,()=>OpenBonus(group.Id)),
+            Width=new(TablePresentation.HeaderWidth(averageTitle)),
+            CellTemplate=new FuncDataTemplate<GradeRowViewModel>((row,_)=>
+            {
+                var result=row!.GroupResult(group);
+                var text=new TextBlock{Text=AcademicFormatting.Grade(result.Final),FontSize=12,TextAlignment=TextAlignment.Center,
+                    VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Stretch};
+                return WithBonus(text,result);
+            })
+        });
         }
         GradesTable.Columns.Add(TablePresentation.Grade("Nota del\ncorte","TotalValue",105,observed.Appearance));
         GradesTable.Columns.Add(Text("Estado","Completion",100));
         columnLayout=new(GradesTable,observed.Service.Current.Students);
     }
     private static DataGridTemplateColumn Text(string title,string path,double width)=>TablePresentation.Text(title,path,width);
+    private async void OpenBonus(string id)
+    {
+        if(TopLevel.GetTopLevel(this) is MainWindow window)await window.OpenGradeBonusAsync(id);
+    }
+    private static Control WithBonus(Control content,ActivityGradeResult result)
+    {
+        if(result.Bonus is not {} points)return content;
+        var formattedPoints=points.ToString("0.############################",AcademicFormatting.Culture);
+        var summary=$"Original: {AcademicFormatting.Grade(result.Original)} · Bonificación: +{formattedPoints} · Resultado: {AcademicFormatting.Grade(result.Final)}";
+        var marker=new TextBlock{Text="+",FontWeight=FontWeight.Bold,FontSize=13,Margin=new(3,0,3,0),VerticalAlignment=VerticalAlignment.Center};
+        ToolTip.SetTip(marker,summary);AutomationProperties.SetName(marker,summary);
+        Grid.SetColumn(marker,1);
+        var cell=new Grid{ColumnDefinitions=new("*,Auto"),Children={content,marker}};
+        ToolTip.SetTip(cell,summary);
+        return cell;
+    }
 }

@@ -13,7 +13,8 @@ public sealed partial class WorkspaceService
     private void EnsureStudentRecordsEditable(HashSet<string> studentIds)
     {
         foreach(var cut in Current.Cuts.Where(c=>c.IsLocked))
-            if(cut.Grades.Any(g=>studentIds.Contains(g.StudentId)) || cut.Attendance.Any(a=>studentIds.Contains(a.StudentId)))
+            if(cut.Grades.Any(g=>studentIds.Contains(g.StudentId)) || cut.Attendance.Any(a=>studentIds.Contains(a.StudentId)) ||
+               cut.Bonuses.Any(bonus=>bonus.Entries.Any(entry=>studentIds.Contains(entry.StudentId))))
                 EnsureCutEditable(cut.Number);
     }
 

@@ -212,7 +212,11 @@ public sealed partial class WorkspaceService
         {
             EnsureStudentRecordsEditable(next.Students.Select(s=>s.Id).ToHashSet());
             next.Students.Clear();
-            foreach(var cut in next.Cuts){cut.Grades.Clear();cut.Attendance.Clear();}
+            foreach(var cut in next.Cuts)
+            {
+                cut.Grades.Clear();cut.Attendance.Clear();
+                foreach(var bonus in cut.Bonuses)bonus.Entries.Clear();
+            }
         },new(WorkspaceChangeKind.Students));
     }
     public Task DeleteStudentAsync(StudentDeletionPreview preview,bool confirmed=false)
@@ -229,6 +233,7 @@ public sealed partial class WorkspaceService
             {
                 cut.Grades.RemoveAll(g=>g.StudentId==preview.Student.Id);
                 cut.Attendance.RemoveAll(a=>a.StudentId==preview.Student.Id);
+                foreach(var bonus in cut.Bonuses)bonus.Entries.RemoveAll(entry=>entry.StudentId==preview.Student.Id);
             }
         },new(WorkspaceChangeKind.Students,StudentId:preview.Student.Id));
     }
@@ -349,7 +354,7 @@ public sealed partial class WorkspaceService
         {
             var index=new AcademicCutReadIndex(cut);
             // El cero de una celda pendiente solo participa en cálculos; no se materializa al cambiar de modalidad.
-            var grades=workspace.Students.Select(s=>(s.Id,Value:index.HasPendingGrades(previous,s.Id) ? null : index.Group(previous,s.Id))).ToList();
+            var grades=workspace.Students.Select(s=>(s.Id,Value:index.HasPendingGrades(previous,s.Id) ? null : index.GroupResult(previous,s.Id).Original)).ToList();
             cut.Grades.RemoveAll(g=>g.ActivityId==next.Id);
             foreach(var grade in grades)if(grade.Value is {} value)cut.Grades.Add(new(grade.Id,next.Id,value));
         }

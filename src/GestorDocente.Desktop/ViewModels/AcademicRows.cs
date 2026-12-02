@@ -77,6 +77,7 @@ public sealed class GradeCellViewModel : ObservableObject
 }
 public sealed class GradeRowViewModel
 {
+    private readonly AcademicCutReadIndex readIndex;
     public int Number {get;}
     public Student Student {get;}
     public string Document=>Student.Document;
@@ -93,12 +94,14 @@ public sealed class GradeRowViewModel
     {
         Student=student;Number=number;
         var data=service.Cut(cut);index ??=new AcademicCutReadIndex(data);
+        readIndex=index;
         groupTotals=new(()=>data.Groups.ToDictionary(g=>g.Id,g=>AcademicFormatting.Grade(index.Group(g,student.Id))));
         cells=new(()=>data.Groups.SelectMany(g=>g.Mode==EvaluationMode.Direct ? new[]{g.Id} : g.Activities.Select(a=>a.Id)).ToDictionary(id=>id,id=>new GradeCellViewModel(service,cut,student.Id,id,index)));
         var total=index.Cut(student.Id);
         TotalValue=total;
         Total=AcademicFormatting.Grade(total);Completion=total is null || index.HasPendingGrades(student.Id) ? "Pendiente" : "Completo";
     }
+    public ActivityGradeResult GroupResult(EvaluationGroup group)=>readIndex.GroupResult(group,Student.Id);
 }
 public sealed record AttendanceOption(string Label,AttendanceState? State);
 public sealed class AttendanceCellViewModel : ObservableObject

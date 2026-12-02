@@ -6,6 +6,7 @@ public sealed class AcademicCutReadIndex
     private readonly AcademicCut cut;
     private readonly Dictionary<(string Student,string Activity),decimal> grades;
     private readonly Dictionary<(string Student,int Week),AttendanceState> attendance;
+    private readonly Dictionary<(string Group,string Student),decimal> bonuses=[];
     private readonly bool groupsValid;
 
     public AcademicCutReadIndex(AcademicCut cut)
@@ -19,6 +20,10 @@ public sealed class AcademicCutReadIndex
         foreach(var entry in cut.Attendance)
             if(!attendance.TryAdd((entry.StudentId,entry.WeekNumber),entry.State))
                 throw new AcademicValidationException("Hay asistencias duplicadas en el corte.");
+        foreach(var bonus in cut.Bonuses.Where(item=>item.Enabled))
+            foreach(var entry in bonus.Entries)
+                if(!bonuses.TryAdd((bonus.GroupId,entry.StudentId),entry.Points))
+                    throw new AcademicValidationException("Hay bonificaciones duplicadas en el corte.");
         if(cut.Groups.Count==0)return;
         try{AcademicRules.ValidateGroups(cut.Groups,true);groupsValid=true;}
         catch(AcademicValidationException){groupsValid=false;}
@@ -43,7 +48,10 @@ public sealed class AcademicCutReadIndex
         else attendance.Remove((studentId,week));
     }
     public decimal? Group(EvaluationGroup group,string studentId)
-        =>GradeCalculator.CalculateGroup(group,id=>Grade(studentId,id));
+        =>GroupResult(group,studentId).Final;
+    public ActivityGradeResult GroupResult(EvaluationGroup group,string studentId)
+        =>GradeCalculator.CalculateGroupResult(group,id=>Grade(studentId,id),
+            bonuses.TryGetValue((group.Id,studentId),out var points) ? points : null);
     public bool HasPendingGrades(EvaluationGroup group,string studentId)=>group.Mode==EvaluationMode.Direct
         ? Grade(studentId,group.Id) is null
         : group.Activities.Count==0 || group.Activities.Any(activity=>Grade(studentId,activity.Id) is null);

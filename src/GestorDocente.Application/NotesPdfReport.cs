@@ -16,9 +16,10 @@ public enum NotesPdfFormat
 // Deliberate privacy boundary: no Student entity, internal IDs or contact fields.
 public sealed record NotesPdfColumn(string Name,string GroupName,decimal Weight,int ShareCount=0,bool IsAverage=false,decimal? InternalWeight=null,bool IsWeighted=false)
 {
+    public bool IncludesBonus{get;init;}
     public string ShareLabel=>IsAverage ? IsWeighted ? "Promedio ponderado" : "Promedio simple"
         : InternalWeight is {} value ? $"{value.ToString("0.############################",System.Globalization.CultureInfo.GetCultureInfo("es-CO"))} % interno"
-        : ShareCount>0 ? $"1/{ShareCount} del grupo" : "Nota directa";
+        : ShareCount>0 ? $"1/{ShareCount} del grupo" : IncludesBonus ? "Nota con bonificación" : "Nota directa";
     public string WeightLabel=>$"{Weight.ToString("0.##",System.Globalization.CultureInfo.GetCultureInfo("es-CO"))} % del corte";
     public string Header=>$"{Name}\n{(Name==GroupName ? "" : GroupName+" · ")}{WeightLabel}\n{ShareLabel}";
 }
@@ -27,6 +28,7 @@ public sealed record NotesPdfReport(string Course,string Code,string Period,stri
     IReadOnlyList<NotesPdfColumn> Columns,IReadOnlyList<NotesPdfStudent> Students)
 {
     public NotesPdfFormat Format{get;init;}
+    public bool IncludesBonuses{get;init;}
     public string CutName{get;init;}="";
     public string CutLabel=>CutName.Length==0 ? $"Corte {Cut}" : CutName;
 }
@@ -38,14 +40,15 @@ public static class NotesPdfProjection
         var cut=workspace.Cuts.SingleOrDefault(c=>c.Number==cutNumber)
             ?? throw new AcademicValidationException("Selecciona un corte válido para el reporte de notas.");
         var index=new AcademicCutReadIndex(cut);
+        var bonusGroups=cut.Bonuses.Where(bonus=>bonus.Enabled && bonus.Entries.Count>0).Select(bonus=>bonus.GroupId).ToHashSet();
         List<NotesPdfColumn> columns=[];List<Func<string,decimal?>> values=[];
         var groups=format==NotesPdfFormat.Simplified ? Enumerable.Empty<EvaluationGroup>() : cut.Groups;
         foreach(var group in groups)
         {
             if(group.Mode==EvaluationMode.Direct)
             {
-                columns.Add(new(group.Name,group.Name,group.Weight));
-                values.Add(student=>index.Grade(student,group.Id));
+                columns.Add(new NotesPdfColumn(group.Name,group.Name,group.Weight){IncludesBonus=bonusGroups.Contains(group.Id)});
+                values.Add(student=>index.DisplayedDirectGrade(group,student));
             }
             else
             {
@@ -60,6 +63,12 @@ public static class NotesPdfProjection
         }
         return new(workspace.CourseName,workspace.CourseCode,workspace.Period,workspace.GroupName,cutNumber,columns,
             workspace.Students.Select(student=>new NotesPdfStudent(student.FullName,values.Select(get=>get(student.Id)).ToArray(),index.Cut(student.Id))).ToArray())
-            {CutName=cut.Name,Format=format};
+            {CutName=cut.Name,Format=format,IncludesBonuses=bonusGroups.Overlaps(cut.Groups.Select(group=>group.Id))};
+    }
+
+    internal static decimal? DisplayedDirectGrade(this AcademicCutReadIndex index,EvaluationGroup group,string student)
+    {
+        var result=index.GroupResult(group,student);
+        return result.Bonus.HasValue ? result.Final : index.Grade(student,group.Id);
     }
 }

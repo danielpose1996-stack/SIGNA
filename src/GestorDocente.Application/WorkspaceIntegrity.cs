@@ -34,6 +34,7 @@ public static class WorkspaceIntegrity
                 if(version>=8 && (!cut.TryGetProperty("Name",out var name) || name.ValueKind!=JsonValueKind.String))Invalid();
                 foreach(var key in new[]{"Groups","Grades","Weeks","Attendance","RemovedActivities","RemovedGroups","RemovedWeeks"})
                     if(!HasArray(cut,key))Invalid();
+                if(version>=10)ValidateBonusShape(cut);
                 if(version>=3 && (!cut.TryGetProperty("Weight",out var weight) || !weight.TryGetDecimal(out _)))Invalid();
                 if(version>=6)
                 {
@@ -70,6 +71,20 @@ public static class WorkspaceIntegrity
         if(activity.ValueKind!=JsonValueKind.Object || !activity.TryGetProperty("Weight",out var weight) ||
            weight.ValueKind!=JsonValueKind.Null && (weight.ValueKind!=JsonValueKind.Number || !weight.TryGetDecimal(out _)))Invalid();
     }
+    private static void ValidateBonusShape(JsonElement cut)
+    {
+        if(!HasArray(cut,"Bonuses"))Invalid();
+        foreach(var bonus in cut.GetProperty("Bonuses").EnumerateArray())
+        {
+            if(bonus.ValueKind!=JsonValueKind.Object || !bonus.TryGetProperty("GroupId",out var group) ||
+               group.ValueKind!=JsonValueKind.String || !bonus.TryGetProperty("Enabled",out var enabled) ||
+               enabled.ValueKind is not (JsonValueKind.True or JsonValueKind.False) || !HasArray(bonus,"Entries"))Invalid();
+            foreach(var entry in bonus.GetProperty("Entries").EnumerateArray())
+                if(entry.ValueKind!=JsonValueKind.Object || !entry.TryGetProperty("StudentId",out var student) ||
+                   student.ValueKind!=JsonValueKind.String || !entry.TryGetProperty("Points",out var points) ||
+                   points.ValueKind!=JsonValueKind.Number || !points.TryGetDecimal(out _))Invalid();
+        }
+    }
     public static void Validate(AcademicWorkspace data)
     {
         if(data.SchemaVersion is <2 or >AcademicWorkspace.CurrentSchemaVersion || data.Students is null || data.Cuts is null ||
@@ -93,15 +108,16 @@ public static class WorkspaceIntegrity
             StudentRules.Validate(student,data.SchemaVersion<5);
             if(student.Document.Length>0 && !documents.Add(student.Document.Trim()))Invalid();
         }
-        foreach(var cut in data.Cuts)ValidateCut(cut,ids);
+        foreach(var cut in data.Cuts)ValidateCut(cut,ids,data.SchemaVersion);
     }
 
-    private static void ValidateCut(AcademicCut cut,HashSet<string> students)
+    private static void ValidateCut(AcademicCut cut,HashSet<string> students,int schemaVersion)
     {
         if(cut.Name is null || cut.Name.Length>80 || cut.Name.Any(char.IsControl))Invalid();
         cut.AttendanceGrading?.Validate();
         if(cut.Groups is null || cut.RemovedGroups is null || cut.RemovedActivities is null ||
-           cut.Grades is null || cut.Weeks is null || cut.RemovedWeeks is null || cut.Attendance is null ||
+           cut.Grades is null || cut.Bonuses is null || (schemaVersion<10 && cut.Bonuses.Count>0) ||
+           cut.Weeks is null || cut.RemovedWeeks is null || cut.Attendance is null ||
            cut.Weeks.Count>9)Invalid();
 
         var targetIds=new HashSet<string>(StringComparer.Ordinal);
@@ -121,6 +137,17 @@ public static class WorkspaceIntegrity
             AddActivity(removed.Activity,targetIds);
         }
         if(cut.Groups.Count>0)AcademicRules.ValidateGroups(cut.Groups,true);
+        var bonusGroups=new HashSet<string>(StringComparer.Ordinal);
+        foreach(var bonus in cut.Bonuses)
+        {
+            if(bonus is null || !groupIds.Contains(bonus.GroupId) || !bonusGroups.Add(bonus.GroupId) || bonus.Entries is null)Invalid();
+            var assigned=new HashSet<string>(StringComparer.Ordinal);
+            foreach(var entry in bonus.Entries)
+            {
+                if(entry is null || !students.Contains(entry.StudentId) || !assigned.Add(entry.StudentId))Invalid();
+                AcademicRules.ValidateGrade(entry.Points);
+            }
+        }
 
         var weekIds=new HashSet<int>();
         foreach(var week in cut.Weeks.Concat(cut.RemovedWeeks))

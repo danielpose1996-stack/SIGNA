@@ -1,4 +1,10 @@
 namespace GestorDocente.Domain;
+
+public readonly record struct ActivityGradeResult(decimal? Original, decimal? Bonus)
+{
+    public decimal? Final => Original is {} value ? Math.Min(5m, value+(Bonus ?? 0m)) : null;
+}
+
 public static class GradeCalculator
 {
     public static decimal? Final(AcademicWorkspace workspace,string studentId)
@@ -15,7 +21,16 @@ public static class GradeCalculator
         return results.Sum(c=>(c.Grade ?? 0m)*c.Weight/100m);
     }
     public static decimal? Group(AcademicCut cut,EvaluationGroup group,string studentId)
-        =>CalculateGroup(group,id=>Value(cut,studentId,id));
+    {
+        var bonus=cut.Bonuses.SingleOrDefault(item=>item.GroupId==group.Id && item.Enabled);
+        var points=bonus?.Entries.SingleOrDefault(item=>item.StudentId==studentId)?.Points;
+        return CalculateGroupResult(group,id=>Value(cut,studentId,id),points).Final;
+    }
+    internal static ActivityGradeResult CalculateGroupResult(EvaluationGroup group,Func<string,decimal?> gradeFor,decimal? bonus)
+    {
+        if(bonus is {} points)AcademicRules.ValidateGrade(points);
+        return new(CalculateGroup(group,gradeFor),bonus);
+    }
     internal static decimal? CalculateGroup(EvaluationGroup group,Func<string,decimal?> gradeFor)
     {
         if(group.Mode==EvaluationMode.Direct)return gradeFor(group.Id) ?? 0m;

@@ -65,19 +65,23 @@ public class BulkGradesAndSortingTests
         var view = new NotesView { DataContext = vm };
         var columns = view.FindControl<DataGrid>("GradesTable")!.Columns;
         var editable = vm.GradeRows[0].Cells.Keys.Order().ToArray();
+        var direct = vm.Service.Cut(1).Groups.Where(group=>group.Mode==EvaluationMode.Direct).Select(group=>group.Id).ToHashSet();
         var buttons = columns.Select(c => c.Header).OfType<StackPanel>()
             .SelectMany(header => header.Children.OfType<Button>()).ToArray();
         Assert.Equal(editable, buttons.Select(button =>
         {
             Assert.IsType<GestorDocente.Desktop.Controls.VectorIcon>(button.Content);
             var items = Assert.IsType<MenuFlyout>(button.Flyout).Items.Cast<MenuItem>().ToArray();
-            Assert.Equal(new[] { "Pegar notas", "Asignar nota a todos", "Copiar notas" }, items.Select(item => item.Header as string));
+            var id=Assert.IsType<string>(items[1].CommandParameter);
+            var expected=new List<string> {"Pegar notas", "Asignar nota a todos", "Copiar notas"};
+            if(direct.Contains(id))expected.Add("Bonificación de notas");
+            Assert.Equal(expected, items.Select(item => item.Header as string));
             Assert.Same(vm.PasteGradesCommand, items[0].Command);
             Assert.Same(vm.AssignGradeToAllCommand, items[1].Command);
             Assert.Same(vm.CopyGradesCommand, items[2].Command);
             Assert.Equal(items[0].CommandParameter,items[2].CommandParameter);
             Assert.Equal(items[0].CommandParameter, items[1].CommandParameter);
-            return Assert.IsType<string>(items[1].CommandParameter);
+            return id;
         }).Order());
         Assert.Contains(columns, c => c.Header is TextBlock text && text.Text!.StartsWith("Promedio"));
         Assert.Contains(columns, c => c.Header is TextBlock { Text: "Nota del\ncorte" });

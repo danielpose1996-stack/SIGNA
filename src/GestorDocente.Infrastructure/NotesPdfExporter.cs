@@ -90,6 +90,7 @@ public sealed class NotesPdfExporter:INotesPdfExporter
             {
                 canvas.DrawText("Celdas vacías: pendientes; aportan 0,0 solo en los cálculos. Subactividades: promedio simple o ponderado según configuración.",Left,577,small);
                 canvas.DrawText("% del corte: actividad principal. % interno: dentro de la actividad. Nombre y definitiva se repiten por sección.",Left,590,small);
+                if(report.IncludesBonuses)canvas.DrawText("Los resultados de actividad y la definitiva incluyen las bonificaciones activas.",Left,603,small);
             }
             RightText(canvas,$"{pageIndex+1} / {pages.Count}",Right,603,small);
             document.EndPage();
