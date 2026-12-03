@@ -62,7 +62,13 @@ public partial class NotesView : UserControl
         {
             var id=activity.Id;
             var title=$"{activity.Name}\n{group.Name}{(group.UseWeightedAverage ? $" · {activity.Weight:0.############################} % interno" : "")}";
-            GradesTable.Columns.Add(new DataGridTemplateColumn {Header=TablePresentation.GradeHeader(title,id,observed),Width=new(TablePresentation.HeaderWidth(title)),CellTemplate=new FuncDataTemplate<GradeRowViewModel>((row,_)=>new GradeEditor {DataContext=row!.Cells[id]})});
+            GradesTable.Columns.Add(new DataGridTemplateColumn
+            {
+                Header=TablePresentation.GradeHeader(title,id,observed),
+                Width=new(TablePresentation.HeaderWidth(title)),
+                CellTemplate=new FuncDataTemplate<GradeRowViewModel>((row,_)=>WithBonus(
+                    new GradeEditor{DataContext=row!.Cells[id]},row.ActivityResult(id),showAdjusted:true))
+            });
         }
         var averageTitle=$"Promedio{(group.UseWeightedAverage ? " ponderado" : "")} {group.Name}\n{group.Weight:0.##} %";
         GradesTable.Columns.Add(new DataGridTemplateColumn
@@ -88,12 +94,16 @@ public partial class NotesView : UserControl
     {
         if(TopLevel.GetTopLevel(this) is MainWindow window)await window.OpenGradeBonusAsync(id);
     }
-    private static Control WithBonus(Control content,ActivityGradeResult result)
+    private static Control WithBonus(Control content,ActivityGradeResult result,bool showAdjusted=false)
     {
-        if(result.Bonus is not {} points)return content;
-        var formattedPoints=points.ToString("0.############################",AcademicFormatting.Culture);
-        var summary=$"Original: {AcademicFormatting.Grade(result.Original)} · Bonificación: +{formattedPoints} · Resultado: {AcademicFormatting.Grade(result.Final)}";
-        var marker=new TextBlock{Text="+",FontWeight=FontWeight.Bold,FontSize=13,Margin=new(3,0,3,0),VerticalAlignment=VerticalAlignment.Center};
+        if(!result.Bonus.HasValue && !result.AverageWithSubactivityBonuses.HasValue)return content;
+        var summary=$"Original: {AcademicFormatting.Grade(result.Original)}";
+        if(result.AverageWithSubactivityBonuses.HasValue)summary+=$" · Con subactividades: {AcademicFormatting.Grade(result.BeforeBonus)}";
+        if(result.Bonus is {} points)summary+=$" · Bonificación: +{points.ToString("0.############################",AcademicFormatting.Culture)}";
+        var adjusted=AcademicFormatting.Grade(result.Final);
+        summary+=$" · Resultado: {adjusted}";
+        var marker=new TextBlock{Text=showAdjusted && result.Final.HasValue ? $"→ {adjusted}" : "+",
+            FontWeight=FontWeight.SemiBold,FontSize=showAdjusted ? 11 : 13,Margin=new(3,0,3,0),VerticalAlignment=VerticalAlignment.Center};
         ToolTip.SetTip(marker,summary);AutomationProperties.SetName(marker,summary);
         Grid.SetColumn(marker,1);
         var cell=new Grid{ColumnDefinitions=new("*,Auto"),Children={content,marker}};

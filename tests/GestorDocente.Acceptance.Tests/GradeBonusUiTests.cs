@@ -72,12 +72,16 @@ public sealed class GradeBonusUiTests
             var panel=Assert.IsType<GradeBonusPanelViewModel>(dialog.DataContext);
             var list=dialog.FindControl<ListBox>("GradeBonusActivities")!;
             Assert.Same(panel.Activities,list.ItemsSource);
-            Assert.Equal(service.Cut(1).Groups.Select(group=>group.Name),panel.Activities.Select(activity=>activity.Name));
+            Assert.Equal(service.Cut(1).Groups.SelectMany(group=>group.Activities.Select(activity=>activity.Name).Prepend(group.Name)),
+                panel.Activities.Select(activity=>activity.Name));
             var first=panel.SelectedActivity!;
-            var second=panel.Activities.First(activity=>activity.Id!=first.Id);
+            var second=panel.Activities.First(activity=>activity.IsSubactivity);
 
             list.SelectedItem=second;
             Assert.Equal(second.Name,panel.Editor!.ActivityName);
+            Assert.Equal("Bonificación por subactividad · Talleres",panel.Editor.TargetDescription);
+            var student=panel.Editor.VisibleRows.First().Student;
+            var before=mainModel.GradeRows.Single(row=>row.Student.Id==student.Id);
             panel.Editor.Enabled=true;
             Assert.False(panel.CanChooseActivity);
             panel.SelectedActivity=first;
@@ -93,8 +97,17 @@ public sealed class GradeBonusUiTests
             Assert.True(dialog.IsVisible);
             Assert.Same(second,panel.SelectedActivity);
             Assert.True(panel.CanChooseActivity);
-            Assert.Equal(second.Id,Assert.Single(service.Cut(1).Bonuses).GroupId);
+            Assert.Equal(second.Id,Assert.Single(service.Cut(1).Bonuses).TargetId);
             Assert.Equal(1,store.Saves);
+            var after=mainModel.GradeRows.Single(row=>row.Student.Id==student.Id);
+            Assert.Equal(before.Cells[second.Id].Input,after.Cells[second.Id].Input);
+            Assert.Equal(before.ActivityResult(second.Id).Original+0.5m,after.ActivityResult(second.Id).Final);
+            Assert.Equal(before.TotalValue!.Value+0.05m,after.TotalValue!.Value,precision:12);
+
+            list.SelectedItem=first;
+            var groupRow=panel.Editor!.VisibleRows.Single(row=>row.Student.Id==student.Id);
+            Assert.True(groupRow.HasSubactivityBonuses);
+            Assert.Equal(after.GroupTotals[first.Id],groupRow.FinalText);
             dialog.Close();
         }
         finally{main.Close();}
@@ -115,6 +128,9 @@ public sealed class GradeBonusUiTests
         locked.Editor.Enabled=true;
         Assert.False(locked.Editor.HasDraft);
         Assert.False(locked.Editor.CanSave);
+        locked.SelectedActivity=locked.Activities.First(activity=>activity.IsSubactivity);
+        Assert.True(locked.Editor!.IsLocked);
+        Assert.False(locked.Editor.CanConfigure);
 
         var empty=new GradeBonusPanelViewModel(service,2);
         Assert.Empty(empty.Activities);

@@ -11,18 +11,24 @@
     <Grid Grid.Row="1" ColumnDefinitions="180,*" ColumnSpacing="12" IsVisible="{Binding HasActivities}">
       <Border Classes="card" Padding="8">
         <Grid RowDefinitions="Auto,*,Auto" RowSpacing="6">
-          <TextBlock Text="Actividades del corte" FontWeight="SemiBold" Margin="4,2" />
+          <StackPanel Spacing="2" Margin="4,2">
+            <TextBlock Text="Actividades del corte" FontWeight="SemiBold" />
+            <TextBlock Text="Promedios y subactividades" Classes="muted" FontSize="11" TextWrapping="Wrap" />
+          </StackPanel>
           <ListBox Grid.Row="1" x:Name="GradeBonusActivities" ItemsSource="{Binding Activities}" SelectedItem="{Binding SelectedActivity,Mode=TwoWay}"
                    IsEnabled="{Binding CanChooseActivity}" AutomationProperties.Name="Actividades del corte">
             <ListBox.ItemTemplate>
-              <DataTemplate><TextBlock Text="{Binding Name}" TextWrapping="Wrap" /></DataTemplate>
+              <DataTemplate><TextBlock Text="{Binding ListLabel}" TextWrapping="Wrap" /></DataTemplate>
             </ListBox.ItemTemplate>
           </ListBox>
           <TextBlock Grid.Row="2" IsVisible="{Binding HasDraft}" Text="Guarda o descarta los cambios antes de elegir otra actividad." Classes="muted" FontSize="12" TextWrapping="Wrap" Margin="4,0" />
         </Grid>
       </Border>
       <Grid Grid.Column="1" DataContext="{Binding Editor}" RowDefinitions="Auto,Auto,Auto,*,Auto" RowSpacing="8">
-        <TextBlock Text="{Binding ActivityName}" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap" />
+        <StackPanel Spacing="2">
+          <TextBlock Text="{Binding ActivityName}" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap" />
+          <TextBlock Text="{Binding TargetDescription}" Classes="muted" FontSize="12" TextWrapping="Wrap" />
+        </StackPanel>
         <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="8">
           <StackPanel Spacing="4">
             <CheckBox Content="Activar bonificación" IsChecked="{Binding Enabled,Mode=TwoWay}" IsEnabled="{Binding CanConfigure}" />
@@ -41,7 +47,16 @@
         <DataGrid Grid.Row="3" x:Name="GradeBonusTable" ItemsSource="{Binding VisibleRows}" AutoGenerateColumns="False" IsReadOnly="True" CanUserSortColumns="False" RowHeight="NaN" HorizontalScrollBarVisibility="Auto">
           <DataGrid.Columns>
             <DataGridTextColumn Header="Estudiante" Binding="{Binding Name}" Width="*" MinWidth="180" />
-            <DataGridTextColumn Header="Original" Binding="{Binding OriginalText}" Width="99" />
+            <DataGridTemplateColumn Header="Original" Width="115">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate>
+                  <StackPanel Margin="6,2" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding OriginalText}" />
+                    <TextBlock Text="{Binding IntermediateText}" IsVisible="{Binding HasSubactivityBonuses}" Classes="muted" FontSize="11" TextWrapping="Wrap" />
+                  </StackPanel>
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
             <DataGridTemplateColumn Header="Bonificación" Width="136">
               <DataGridTemplateColumn.CellTemplate>
                 <DataTemplate>
@@ -56,7 +71,7 @@
           </DataGrid.Columns>
         </DataGrid>
         <StackPanel Grid.Row="4" Spacing="3">
-          <TextBlock Text="Vacía el campo para quitar una asignación. El resultado de la actividad se limita a 5,0." Classes="muted" FontSize="12" TextWrapping="Wrap" />
+          <TextBlock Text="Vacía el campo para quitar una asignación. El resultado se limita a 5,0." Classes="muted" FontSize="12" TextWrapping="Wrap" />
           <TextBlock Text="{Binding Error}" Classes="error" TextWrapping="Wrap" />
         </StackPanel>
       </Grid>

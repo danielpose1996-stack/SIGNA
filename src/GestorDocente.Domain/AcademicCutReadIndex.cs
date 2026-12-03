@@ -6,7 +6,7 @@ public sealed class AcademicCutReadIndex
     private readonly AcademicCut cut;
     private readonly Dictionary<(string Student,string Activity),decimal> grades;
     private readonly Dictionary<(string Student,int Week),AttendanceState> attendance;
-    private readonly Dictionary<(string Group,string Student),decimal> bonuses=[];
+    private readonly Dictionary<(string Target,string Student),decimal> bonuses=[];
     private readonly bool groupsValid;
 
     public AcademicCutReadIndex(AcademicCut cut)
@@ -22,7 +22,7 @@ public sealed class AcademicCutReadIndex
                 throw new AcademicValidationException("Hay asistencias duplicadas en el corte.");
         foreach(var bonus in cut.Bonuses.Where(item=>item.Enabled))
             foreach(var entry in bonus.Entries)
-                if(!bonuses.TryAdd((bonus.GroupId,entry.StudentId),entry.Points))
+                if(!bonuses.TryAdd((bonus.TargetId,entry.StudentId),entry.Points))
                     throw new AcademicValidationException("Hay bonificaciones duplicadas en el corte.");
         if(cut.Groups.Count==0)return;
         try{AcademicRules.ValidateGroups(cut.Groups,true);groupsValid=true;}
@@ -50,8 +50,11 @@ public sealed class AcademicCutReadIndex
     public decimal? Group(EvaluationGroup group,string studentId)
         =>GroupResult(group,studentId).Final;
     public ActivityGradeResult GroupResult(EvaluationGroup group,string studentId)
-        =>GradeCalculator.CalculateGroupResult(group,id=>Grade(studentId,id),
-            bonuses.TryGetValue((group.Id,studentId),out var points) ? points : null);
+        =>GradeCalculator.CalculateGroupResult(group,id=>Grade(studentId,id),id=>Bonus(studentId,id));
+    public ActivityGradeResult ActivityResult(string studentId,string activityId)
+        =>GradeCalculator.CalculateActivityResult(Grade(studentId,activityId),Bonus(studentId,activityId));
+    private decimal? Bonus(string studentId,string targetId)
+        =>bonuses.TryGetValue((targetId,studentId),out var points) ? points : null;
     public bool HasPendingGrades(EvaluationGroup group,string studentId)=>group.Mode==EvaluationMode.Direct
         ? Grade(studentId,group.Id) is null
         : group.Activities.Count==0 || group.Activities.Any(activity=>Grade(studentId,activity.Id) is null);

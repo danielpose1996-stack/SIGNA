@@ -137,10 +137,11 @@ public static class WorkspaceIntegrity
             AddActivity(removed.Activity,targetIds);
         }
         if(cut.Groups.Count>0)AcademicRules.ValidateGroups(cut.Groups,true);
-        var bonusGroups=new HashSet<string>(StringComparer.Ordinal);
+        var validBonusTargets=schemaVersion>=11 ? targetIds : groupIds;
+        var bonusTargets=new HashSet<string>(StringComparer.Ordinal);
         foreach(var bonus in cut.Bonuses)
         {
-            if(bonus is null || !groupIds.Contains(bonus.GroupId) || !bonusGroups.Add(bonus.GroupId) || bonus.Entries is null)Invalid();
+            if(bonus is null || !validBonusTargets.Contains(bonus.TargetId) || !bonusTargets.Add(bonus.TargetId) || bonus.Entries is null)Invalid();
             var assigned=new HashSet<string>(StringComparer.Ordinal);
             foreach(var entry in bonus.Entries)
             {

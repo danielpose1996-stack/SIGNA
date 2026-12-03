@@ -102,6 +102,7 @@ public sealed class GradeRowViewModel
         Total=AcademicFormatting.Grade(total);Completion=total is null || index.HasPendingGrades(student.Id) ? "Pendiente" : "Completo";
     }
     public ActivityGradeResult GroupResult(EvaluationGroup group)=>readIndex.GroupResult(group,Student.Id);
+    public ActivityGradeResult ActivityResult(string activityId)=>readIndex.ActivityResult(Student.Id,activityId);
 }
 public sealed record AttendanceOption(string Label,AttendanceState? State);
 public sealed class AttendanceCellViewModel : ObservableObject

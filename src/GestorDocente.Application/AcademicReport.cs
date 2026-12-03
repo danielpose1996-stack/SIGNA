@@ -28,7 +28,7 @@ public static class AcademicReportProjection
             {
                 foreach(var group in cut.Groups)
                 {
-                    foreach(var activity in group.Activities)row.Add(readIndex.Grade(student.Id,activity.Id));
+                    foreach(var activity in group.Activities)row.Add(readIndex.ActivityResult(student.Id,activity.Id).Final);
                     row.Add(group.Mode==EvaluationMode.Direct
                         ? readIndex.DisplayedDirectGrade(group,student.Id)
                         : readIndex.Group(group,student.Id));
@@ -46,7 +46,8 @@ public static class AcademicReportProjection
         return new(kind==AcademicReportKind.Notes ? "Notas" : "Asistencias",$"{workspace.CourseName} · {cut.Label}",
             $"Código: {workspace.CourseCode} · Período: {workspace.Period} · Escuela: {workspace.School} · Grupo: {workspace.GroupName}",
             kind==AcademicReportKind.Notes ? "Celdas vacías: pendientes y con valor 0,0 solo en el cálculo. La nota final ponderada está disponible en Nota consolidada."+
-                (cut.Bonuses.Any(bonus=>bonus.Enabled && bonus.Entries.Count>0 && cut.Groups.Any(group=>group.Id==bonus.GroupId)) ? " Los resultados incluyen las bonificaciones activas." : "")
+                (cut.Bonuses.Any(bonus=>bonus.Enabled && bonus.Entries.Count>0 && cut.Groups.Any(group=>group.Id==bonus.TargetId ||
+                    group.Activities.Any(activity=>activity.Id==bonus.TargetId))) ? " Los resultados incluyen las bonificaciones activas." : "")
                 : "Asistencia: (P + T) / (P + T + A) × 100. J, sin clase y pendientes se excluyen del denominador.",columns,rows);
     }
 }

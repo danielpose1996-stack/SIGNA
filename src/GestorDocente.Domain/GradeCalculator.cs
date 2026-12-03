@@ -2,7 +2,9 @@ namespace GestorDocente.Domain;
 
 public readonly record struct ActivityGradeResult(decimal? Original, decimal? Bonus)
 {
-    public decimal? Final => Original is {} value ? Math.Min(5m, value+(Bonus ?? 0m)) : null;
+    public decimal? AverageWithSubactivityBonuses{get;init;}
+    public decimal? BeforeBonus=>AverageWithSubactivityBonuses ?? Original;
+    public decimal? Final=>BeforeBonus is {} value ? Math.Min(5m,value+(Bonus ?? 0m)) : null;
 }
 
 public static class GradeCalculator
@@ -22,27 +24,37 @@ public static class GradeCalculator
     }
     public static decimal? Group(AcademicCut cut,EvaluationGroup group,string studentId)
     {
-        var bonus=cut.Bonuses.SingleOrDefault(item=>item.GroupId==group.Id && item.Enabled);
-        var points=bonus?.Entries.SingleOrDefault(item=>item.StudentId==studentId)?.Points;
-        return CalculateGroupResult(group,id=>Value(cut,studentId,id),points).Final;
+        return CalculateGroupResult(group,id=>Value(cut,studentId,id),id=>
+            cut.Bonuses.SingleOrDefault(item=>item.TargetId==id && item.Enabled)
+                ?.Entries.SingleOrDefault(item=>item.StudentId==studentId)?.Points).Final;
     }
-    internal static ActivityGradeResult CalculateGroupResult(EvaluationGroup group,Func<string,decimal?> gradeFor,decimal? bonus)
+    internal static ActivityGradeResult CalculateActivityResult(decimal? original,decimal? bonus)
     {
         if(bonus is {} points)AcademicRules.ValidateGrade(points);
-        return new(CalculateGroup(group,gradeFor),bonus);
+        return new(original,bonus);
     }
-    internal static decimal? CalculateGroup(EvaluationGroup group,Func<string,decimal?> gradeFor)
+    internal static ActivityGradeResult CalculateGroupResult(EvaluationGroup group,Func<string,decimal?> gradeFor,Func<string,decimal?> bonusFor)
     {
-        if(group.Mode==EvaluationMode.Direct)return gradeFor(group.Id) ?? 0m;
-        if(group.Activities.Count==0)return null;
+        var bonus=bonusFor(group.Id);
+        if(group.Mode==EvaluationMode.Direct)return CalculateActivityResult(gradeFor(group.Id) ?? 0m,bonus);
+        if(group.Activities.Count==0)return CalculateActivityResult(null,bonus);
         if(group.UseWeightedAverage)AcademicRules.ValidateSubactivityWeights(group);
-        decimal total=0;
+        decimal original=0,adjusted=0;
+        bool hasSubactivityBonus=false;
         foreach(var activity in group.Activities)
         {
-            var grade=gradeFor(activity.Id) ?? 0m;
-            total+=group.UseWeightedAverage ? grade*activity.Weight!.Value/100m : grade;
+            var result=CalculateActivityResult(gradeFor(activity.Id),bonusFor(activity.Id));
+            decimal originalGrade=result.Original ?? 0m,adjustedGrade=result.Final ?? 0m;
+            hasSubactivityBonus|=result.Original.HasValue && result.Bonus.HasValue;
+            original+=group.UseWeightedAverage ? originalGrade*activity.Weight!.Value/100m : originalGrade;
+            adjusted+=group.UseWeightedAverage ? adjustedGrade*activity.Weight!.Value/100m : adjustedGrade;
         }
-        return group.UseWeightedAverage ? total : total/group.Activities.Count;
+        if(!group.UseWeightedAverage)
+        {
+            original/=group.Activities.Count;
+            adjusted/=group.Activities.Count;
+        }
+        return CalculateActivityResult(original,bonus) with {AverageWithSubactivityBonuses=hasSubactivityBonus ? adjusted : null};
     }
     private static decimal? Value(AcademicCut cut,string studentId,string id)
     {

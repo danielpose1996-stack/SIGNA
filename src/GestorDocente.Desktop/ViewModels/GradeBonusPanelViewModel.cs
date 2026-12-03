@@ -3,7 +3,10 @@ using GestorDocente.Application;
 
 namespace GestorDocente.Desktop.ViewModels;
 
-public sealed record GradeBonusActivity(string Id,string Name);
+public sealed record GradeBonusActivity(string Id,string Name,bool IsSubactivity=false)
+{
+    public string ListLabel=>IsSubactivity ? $"↳ {Name}" : Name;
+}
 
 public sealed class GradeBonusPanelViewModel : ObservableObject
 {
@@ -39,7 +42,9 @@ public sealed class GradeBonusPanelViewModel : ObservableObject
         this.cut=cut;
         var data=service.Cut(cut);
         Context=$"{service.Current.CourseName} · {data.Label}";
-        Activities=data.Groups.Select(group=>new GradeBonusActivity(group.Id,group.Name)).ToArray();
+        Activities=data.Groups.SelectMany(group=>group.Activities
+            .Select(activity=>new GradeBonusActivity(activity.Id,activity.Name,IsSubactivity:true))
+            .Prepend(new GradeBonusActivity(group.Id,group.Name))).ToArray();
         SelectedActivity=Activities.FirstOrDefault(activity=>activity.Id==initialActivityId) ?? Activities.FirstOrDefault();
     }
 

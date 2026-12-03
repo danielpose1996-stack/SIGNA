@@ -4,7 +4,7 @@ namespace GestorDocente.Domain;
 
 public sealed class AcademicWorkspace
 {
-    public const int CurrentSchemaVersion=10;
+    public const int CurrentSchemaVersion=11;
     public int SchemaVersion { get; set; } = CurrentSchemaVersion;
     public bool CutWeightsPending { get; set; }
     public bool IsDemo { get; set; } = true;
@@ -58,7 +58,8 @@ public sealed class EvaluationActivity
 }
 public sealed record GradeEntry(string StudentId, string ActivityId, decimal Value);
 public sealed record StudentBonus(string StudentId, decimal Points);
-public sealed record ActivityBonus(string GroupId, bool Enabled, List<StudentBonus> Entries);
+// Preserve the version-10 JSON key. Since version 11 the target may also be a subactivity.
+public sealed record ActivityBonus([property: JsonPropertyName("GroupId")] string TargetId, bool Enabled, List<StudentBonus> Entries);
 public sealed record RemovedActivity(string GroupId, EvaluationActivity Activity);
 public enum WeekKind { Class, Activities }
 public sealed record AttendanceWeek(int Number, WeekKind Kind = WeekKind.Class, DateOnly? Date = null)

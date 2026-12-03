@@ -40,6 +40,16 @@ public sealed class GradeBonusPersistenceTests
             await service.SetCutLockedAsync(1,true);
             await Assert.ThrowsAsync<AcademicValidationException>(()=>service.SaveGradeBonusesAsync(1,"p",true,[],previous));
             await Assert.ThrowsAsync<AcademicValidationException>(()=>service.SaveGradeBonusesAsync(1,"p",true,[],service.Current));
+
+            service.ConfigureGroups(2,[new(){Id="q",Name="Quices",Weight=100,Mode=EvaluationMode.SubActivities,
+                Activities=[new(){Id="q1",Name="Quiz 1"},new(){Id="q2",Name="Quiz 2"}]}]);
+            await service.SetGradeAsync(2,ana,"q1",4.75m);
+            await service.SetGradeAsync(2,ana,"q2",2m);
+            await service.SaveGradeBonusesAsync(2,"q1",true,[new(ana,0.375m),new(bruno,0.375m)],service.Current);
+            await service.SaveGradeBonusesAsync(2,"q",true,[new(ana,0.25m)],service.Current);
+            await service.SetCutLockedAsync(2,true);
+            await Assert.ThrowsAsync<AcademicValidationException>(()=>service.SaveGradeBonusesAsync(2,"q1",false,[],service.Current));
+
             var archive=Path.Combine(folder,"copia.aulabk");
             new LocalBackupService(path,()=>false).Create(archive);
             var restored=Path.Combine(folder,"restored.db");
@@ -48,6 +58,14 @@ public sealed class GradeBonusPersistenceTests
             var reopened=new CatalogService(new SqliteCatalogStore(restored)).Open(course.Id);
             Assert.Equal(2.25m,GradeCalculator.Cut(reopened.Cut(1),bruno));
             Assert.True(reopened.Cut(1).IsLocked);
+            var restoredCut=reopened.Cut(2);
+            var index=new AcademicCutReadIndex(restoredCut);
+            Assert.True(restoredCut.IsLocked);
+            Assert.Equal(4.75m,index.Grade(ana,"q1"));
+            Assert.Equal(5m,index.ActivityResult(ana,"q1").Final);
+            Assert.Null(index.ActivityResult(bruno,"q1").Final);
+            Assert.Equal(3.75m,index.Cut(ana));
+            Assert.Equal(0.375m,restoredCut.Bonuses.Single(bonus=>bonus.TargetId=="q1").Entries.Single(entry=>entry.StudentId==bruno).Points);
         }
         finally{Directory.Delete(folder,true);}
     }

@@ -7,14 +7,17 @@ public sealed class GradeBonusRow : ObservableObject
 {
     private string input;
     private bool enabled,canEdit;
+    private readonly ActivityGradeResult result;
     public Student Student{get;}
     public string Name=>Student.Document.Length==0 ? Student.FullName : $"{Student.FullName} · {Student.Document}";
-    public decimal? Original{get;}
+    public decimal? Original=>result.Original;
     public string OriginalText=>AcademicFormatting.Grade(Original);
+    public bool HasSubactivityBonuses=>result.AverageWithSubactivityBonuses.HasValue;
+    public string IntermediateText=>$"Con subactividades: {AcademicFormatting.Grade(result.BeforeBonus)}";
     public decimal? Value=>TryParse(Input,out var result) ? result : null;
     public bool IsValid=>string.IsNullOrWhiteSpace(Input) || Value.HasValue;
     public string Validation=>IsValid ? "" : "Usa un valor entre 0 y 5.";
-    public string FinalText=>IsValid ? AcademicFormatting.Grade(new ActivityGradeResult(Original,enabled ? Value : null).Final) : "—";
+    public string FinalText=>IsValid ? AcademicFormatting.Grade((result with {Bonus=enabled ? Value : null}).Final) : "—";
     public bool CanEdit{get=>canEdit;private set=>Set(ref canEdit,value);}
     public string Input
     {
@@ -28,9 +31,9 @@ public sealed class GradeBonusRow : ObservableObject
     }
     public event Action<GradeBonusRow>? InputChanged;
 
-    public GradeBonusRow(Student student,decimal? original,decimal? points)
+    public GradeBonusRow(Student student,ActivityGradeResult result,decimal? points)
     {
-        Student=student;Original=original;input=points?.ToString("0.############################",AcademicFormatting.Culture) ?? "";
+        Student=student;this.result=result;input=points?.ToString("0.############################",AcademicFormatting.Culture) ?? "";
     }
     public void SetState(bool active,bool edit)
     {
@@ -46,13 +49,14 @@ public sealed class GradeBonusViewModel : ObservableObject
     private readonly WorkspaceService service;
     private readonly AcademicWorkspace source;
     private readonly int cut;
-    private readonly string groupId;
+    private readonly string targetId;
     private readonly GradeBonusRow[] rows;
     private readonly HashSet<GradeBonusRow> invalid=[];
     private bool enabled,saving,batchEdit,hasDraft;
     private string groupInput="",search="",error="";
 
     public string ActivityName{get;}
+    public string TargetDescription{get;}
     public string GroupScope=>$"{rows.Length} estudiantes en esta materia. El valor grupal reemplaza sus puntos en el borrador.";
     public bool IsLocked=>service.Cut(cut).IsLocked;
     public bool CanConfigure=>!IsLocked && !IsSaving;
@@ -72,18 +76,22 @@ public sealed class GradeBonusViewModel : ObservableObject
     public RelayCommand ApplyToGroupCommand{get;}
     public RelayCommand ClearGroupCommand{get;}
 
-    public GradeBonusViewModel(WorkspaceService service,int cut,string groupId)
+    public GradeBonusViewModel(WorkspaceService service,int cut,string targetId)
     {
-        this.service=service;this.cut=cut;this.groupId=groupId;source=service.Current;
+        this.service=service;this.cut=cut;this.targetId=targetId;source=service.Current;
         var data=service.Cut(cut);
-        var group=data.Groups.Single(g=>g.Id==groupId);
-        ActivityName=group.Name;
-        var bonus=data.Bonuses.SingleOrDefault(item=>item.GroupId==groupId);
+        var group=data.Groups.Single(g=>g.Id==targetId || g.Activities.Any(activity=>activity.Id==targetId));
+        var isSubactivity=group.Id!=targetId;
+        ActivityName=isSubactivity ? group.Activities.Single(activity=>activity.Id==targetId).Name : group.Name;
+        TargetDescription=isSubactivity ? $"Bonificación por subactividad · {group.Name}" : "Bonificación por actividad";
+        var bonus=data.Bonuses.SingleOrDefault(item=>item.TargetId==targetId);
         enabled=bonus?.Enabled ?? false;
         var assigned=bonus?.Entries.ToDictionary(entry=>entry.StudentId,entry=>(decimal?)entry.Points);
         var index=new AcademicCutReadIndex(data);
         rows=source.Students.OrderBy(student=>student.FullName, StringComparer.CurrentCultureIgnoreCase)
-            .Select(student=>new GradeBonusRow(student,index.GroupResult(group,student.Id).Original,assigned?.GetValueOrDefault(student.Id))).ToArray();
+            .Select(student=>new GradeBonusRow(student,
+                isSubactivity ? index.ActivityResult(student.Id,targetId) : index.GroupResult(group,student.Id),
+                assigned?.GetValueOrDefault(student.Id))).ToArray();
         foreach(var row in rows)row.InputChanged+=OnInputChanged;
         ApplyToGroupCommand=new(_=>SetGroupInput(GroupInput.Trim()),parameter=>CanEditRows && rows.Length>0 && GradeBonusRow.TryParse(GroupInput,out _));
         ClearGroupCommand=new(_=>SetGroupInput(""),_=>CanEditRows && rows.Length>0);
@@ -119,7 +127,7 @@ public sealed class GradeBonusViewModel : ObservableObject
         {
             var values = new List<StudentBonus>();
             foreach(var row in rows)if(row.Value is {} points)values.Add(new(row.Student.Id,points));
-            await service.SaveGradeBonusesAsync(cut,groupId,Enabled,values,source);
+            await service.SaveGradeBonusesAsync(cut,targetId,Enabled,values,source);
             return true;
         }
         catch(Exception ex)
