@@ -18,10 +18,13 @@
           <ListBox Grid.Row="1" x:Name="GradeBonusActivities" ItemsSource="{Binding Activities}" SelectedItem="{Binding SelectedActivity,Mode=TwoWay}"
                    IsEnabled="{Binding CanChooseActivity}" AutomationProperties.Name="Actividades del corte">
             <ListBox.ItemTemplate>
-              <DataTemplate><TextBlock Text="{Binding ListLabel}" TextWrapping="Wrap" /></DataTemplate>
+              <DataTemplate><TextBlock Text="{Binding ListLabel}" TextWrapping="Wrap" ToolTip.Tip="{Binding Hint}" /></DataTemplate>
             </ListBox.ItemTemplate>
           </ListBox>
-          <TextBlock Grid.Row="2" IsVisible="{Binding HasDraft}" Text="Guarda o descarta los cambios antes de elegir otra actividad." Classes="muted" FontSize="12" TextWrapping="Wrap" Margin="4,0" />
+          <StackPanel Grid.Row="2" Spacing="4" Margin="4,0">
+            <TextBlock Text="Puedes cambiar de actividad y guardar los cambios al terminar." Classes="muted" FontSize="12" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding DraftSummary}" IsVisible="{Binding HasDraft}" FontSize="12" TextWrapping="Wrap" />
+          </StackPanel>
         </Grid>
       </Border>
       <Grid Grid.Column="1" DataContext="{Binding Editor}" RowDefinitions="Auto,Auto,Auto,*,Auto" RowSpacing="8">
@@ -72,16 +75,19 @@
         </DataGrid>
         <StackPanel Grid.Row="4" Spacing="3">
           <TextBlock Text="Vacía el campo para quitar una asignación. El resultado se limita a 5,0." Classes="muted" FontSize="12" TextWrapping="Wrap" />
-          <TextBlock Text="{Binding Error}" Classes="error" TextWrapping="Wrap" />
         </StackPanel>
       </Grid>
     </Grid>
     <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="8">
-      <TextBlock Text="{Binding Status}" Classes="muted" TextWrapping="Wrap" VerticalAlignment="Center" />
+      <StackPanel VerticalAlignment="Center" Spacing="2">
+        <TextBlock Text="{Binding Status}" Classes="muted" TextWrapping="Wrap" />
+        <TextBlock Text="{Binding ValidationMessage}" Classes="error" TextWrapping="Wrap" />
+        <TextBlock Text="{Binding Error}" Classes="error" TextWrapping="Wrap" />
+      </StackPanel>
       <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
         <Button Content="Cerrar" Click="Dismiss" IsEnabled="{Binding !IsSaving}" />
-        <Button Content="Descartar cambios" Click="Discard" IsVisible="{Binding CanDiscardDraft}" />
-        <Button Content="Guardar bonificación" Classes="primary" Click="Save" IsVisible="{Binding HasActivities}" IsEnabled="{Binding Editor.CanSave}" />
+        <Button Content="Descartar esta actividad" Click="Discard" IsVisible="{Binding CanDiscardDraft}" />
+        <Button Content="Guardar cambios" Classes="primary" Click="Save" IsVisible="{Binding HasActivities}" IsEnabled="{Binding CanSave}" />
       </StackPanel>
     </Grid>
   </Grid>

@@ -66,9 +66,44 @@ public sealed class GradeBonusLifecycleTests
         Assert.Equal(0.25m,service.Cut(1).Bonuses.Single(bonus=>bonus.TargetId=="t").Entries[0].Points);
     }
 
+    [Fact]
+    public async Task A_bonus_batch_is_atomic_and_rejects_invalid_locked_and_stale_edits()
+    {
+        var store=new Store(DemoWorkspaceFactory.Create());
+        var service=new WorkspaceService(store);
+        var before=service.Current;
+        ActivityBonus[] changes=[new("t1",true,[new("s1",0.5m)]),new("t",true,[new("s1",0.25m)])];
+        var invalid=changes.Append(new ActivityBonus("q",true,[new("s1",5.1m)])).ToArray();
+        await Assert.ThrowsAsync<AcademicValidationException>(()=>service.SaveGradeBonusBatchAsync(1,invalid,before));
+        Assert.Same(before,service.Current);
+        Assert.Equal(0,store.Saves);
+
+        store.Fail=true;
+        await Assert.ThrowsAsync<IOException>(()=>service.SaveGradeBonusBatchAsync(1,changes,before));
+        Assert.Same(before,service.Current);
+        store.Fail=false;
+        await service.SaveGradeBonusBatchAsync(1,changes,before);
+        Assert.Equal(1,store.Saves);
+        Assert.Equal(before.Cuts[0].Grades,service.Cut(1).Grades);
+        var applied=new AcademicCutReadIndex(service.Cut(1)).GroupResult(service.Cut(1).Groups[0],"s1");
+        Assert.Equal(applied.Original+0.5m/3m+0.25m,applied.Final);
+        await Assert.ThrowsAsync<AcademicValidationException>(()=>service.SaveGradeBonusBatchAsync(1,changes,before));
+
+        var duplicate=new[]{changes[0],changes[0]};
+        await Assert.ThrowsAsync<AcademicValidationException>(()=>service.SaveGradeBonusBatchAsync(1,duplicate,service.Current));
+        await service.SetCutLockedAsync(1,true);
+        await Assert.ThrowsAsync<AcademicValidationException>(()=>service.SaveGradeBonusBatchAsync(1,changes,service.Current));
+    }
+
     private sealed class Store(AcademicWorkspace value):IWorkspaceStore
     {
+        public int Saves{get;private set;}
+        public bool Fail{get;set;}
         public AcademicWorkspace Load()=>value;
-        public void Save(AcademicWorkspace next){}
+        public void Save(AcademicWorkspace next)
+        {
+            if(Fail)throw new IOException("Fallo de almacenamiento ficticio.");
+            Saves++;
+        }
     }
 }

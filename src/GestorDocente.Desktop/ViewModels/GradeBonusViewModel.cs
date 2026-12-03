@@ -7,7 +7,7 @@ public sealed class GradeBonusRow : ObservableObject
 {
     private string input;
     private bool enabled,canEdit;
-    private readonly ActivityGradeResult result;
+    private ActivityGradeResult result;
     public Student Student{get;}
     public string Name=>Student.Document.Length==0 ? Student.FullName : $"{Student.FullName} · {Student.Document}";
     public decimal? Original=>result.Original;
@@ -24,6 +24,7 @@ public sealed class GradeBonusRow : ObservableObject
         get=>input;
         set
         {
+            if(!CanEdit)return;
             if(!Set(ref input,value))return;
             Raise(nameof(FinalText));Raise(nameof(IsValid));Raise(nameof(Validation));
             InputChanged?.Invoke(this);
@@ -41,19 +42,25 @@ public sealed class GradeBonusRow : ObservableObject
         if(enabled==active)return;
         enabled=active;Raise(nameof(FinalText));
     }
+    public void UpdateResult(ActivityGradeResult value)
+    {
+        if(result==value)return;
+        result=value;
+        Raise(nameof(OriginalText));Raise(nameof(HasSubactivityBonuses));Raise(nameof(IntermediateText));Raise(nameof(FinalText));
+    }
     public static bool TryParse(string text,out decimal value)=>AcademicFormatting.TryDecimal(text,out value) && value is >=0 and <=5;
 }
 
 public sealed class GradeBonusViewModel : ObservableObject
 {
     private readonly WorkspaceService service;
-    private readonly AcademicWorkspace source;
+    private readonly EvaluationGroup group;
     private readonly int cut;
     private readonly string targetId;
     private readonly GradeBonusRow[] rows;
     private readonly HashSet<GradeBonusRow> invalid=[];
     private bool enabled,saving,batchEdit,hasDraft;
-    private string groupInput="",search="",error="";
+    private string groupInput="",search="";
 
     public string ActivityName{get;}
     public string TargetDescription{get;}
@@ -62,25 +69,26 @@ public sealed class GradeBonusViewModel : ObservableObject
     public bool CanConfigure=>!IsLocked && !IsSaving;
     public bool CanEditRows=>CanConfigure && Enabled;
     public bool CanSave=>CanConfigure && HasDraft && invalid.Count==0;
+    public bool IsValid=>invalid.Count==0;
     public bool HasDraft
     {
         get=>hasDraft;
         private set{if(Set(ref hasDraft,value))Raise(nameof(CanSave));}
     }
     public bool IsSaving{get=>saving;private set{if(Set(ref saving,value))UpdateState();}}
-    public string Error{get=>error;private set=>Set(ref error,value);}
-    public bool Enabled{get=>enabled;set{if(CanConfigure && Set(ref enabled,value)){HasDraft=true;UpdateState();}}}
+    public bool Enabled{get=>enabled;set{if(CanConfigure && Set(ref enabled,value)){HasDraft=true;UpdateState();DraftChanged?.Invoke();}}}
     public string GroupInput{get=>groupInput;set{if(Set(ref groupInput,value))ApplyToGroupCommand.Refresh();}}
     public string Search{get=>search;set{if(Set(ref search,value))Raise(nameof(VisibleRows));}}
     public IEnumerable<GradeBonusRow> VisibleRows=>string.IsNullOrWhiteSpace(Search) ? rows : rows.Where(row=>row.Name.Contains(Search.Trim(),StringComparison.OrdinalIgnoreCase)).ToArray();
     public RelayCommand ApplyToGroupCommand{get;}
     public RelayCommand ClearGroupCommand{get;}
+    public event Action? DraftChanged;
 
     public GradeBonusViewModel(WorkspaceService service,int cut,string targetId)
     {
-        this.service=service;this.cut=cut;this.targetId=targetId;source=service.Current;
+        this.service=service;this.cut=cut;this.targetId=targetId;
         var data=service.Cut(cut);
-        var group=data.Groups.Single(g=>g.Id==targetId || g.Activities.Any(activity=>activity.Id==targetId));
+        group=data.Groups.Single(g=>g.Id==targetId || g.Activities.Any(activity=>activity.Id==targetId));
         var isSubactivity=group.Id!=targetId;
         ActivityName=isSubactivity ? group.Activities.Single(activity=>activity.Id==targetId).Name : group.Name;
         TargetDescription=isSubactivity ? $"Bonificación por subactividad · {group.Name}" : "Bonificación por actividad";
@@ -88,10 +96,8 @@ public sealed class GradeBonusViewModel : ObservableObject
         enabled=bonus?.Enabled ?? false;
         var assigned=bonus?.Entries.ToDictionary(entry=>entry.StudentId,entry=>(decimal?)entry.Points);
         var index=new AcademicCutReadIndex(data);
-        rows=source.Students.OrderBy(student=>student.FullName, StringComparer.CurrentCultureIgnoreCase)
-            .Select(student=>new GradeBonusRow(student,
-                isSubactivity ? index.ActivityResult(student.Id,targetId) : index.GroupResult(group,student.Id),
-                assigned?.GetValueOrDefault(student.Id))).ToArray();
+        rows=service.Current.Students.OrderBy(student=>student.FullName, StringComparer.CurrentCultureIgnoreCase)
+            .Select(student=>new GradeBonusRow(student,ResultFor(index,student.Id),assigned?.GetValueOrDefault(student.Id))).ToArray();
         foreach(var row in rows)row.InputChanged+=OnInputChanged;
         ApplyToGroupCommand=new(_=>SetGroupInput(GroupInput.Trim()),parameter=>CanEditRows && rows.Length>0 && GradeBonusRow.TryParse(GroupInput,out _));
         ClearGroupCommand=new(_=>SetGroupInput(""),_=>CanEditRows && rows.Length>0);
@@ -103,14 +109,14 @@ public sealed class GradeBonusViewModel : ObservableObject
         if(batchEdit)return;
         if(row.IsValid)invalid.Remove(row);else invalid.Add(row);
         HasDraft=true;
-        Raise(nameof(CanSave));
+        Raise(nameof(CanSave));Raise(nameof(IsValid));DraftChanged?.Invoke();
     }
     private void SetGroupInput(string input)
     {
         batchEdit=true;
         try{foreach(var row in rows)row.Input=input;}
         finally{batchEdit=false;}
-        invalid.Clear();HasDraft=true;Raise(nameof(CanSave));
+        invalid.Clear();HasDraft=true;Raise(nameof(CanSave));Raise(nameof(IsValid));DraftChanged?.Invoke();
     }
     private void UpdateState()
     {
@@ -119,23 +125,16 @@ public sealed class GradeBonusViewModel : ObservableObject
         Raise(nameof(CanConfigure));Raise(nameof(CanEditRows));Raise(nameof(CanSave));
         ApplyToGroupCommand.Refresh();ClearGroupCommand.Refresh();
     }
-    public async Task<bool> SaveAsync()
+    internal ActivityBonus CreateDraft()=>new(targetId,Enabled,
+        rows.Where(row=>row.Value.HasValue).Select(row=>new StudentBonus(row.Student.Id,row.Value!.Value)).ToList());
+
+    internal void SetSaving(bool value)=>IsSaving=value;
+
+    internal void RefreshPreview(AcademicCutReadIndex index)
     {
-        if(!CanSave)return false;
-        Error="";IsSaving=true;
-        try
-        {
-            var values = new List<StudentBonus>();
-            foreach(var row in rows)if(row.Value is {} points)values.Add(new(row.Student.Id,points));
-            await service.SaveGradeBonusesAsync(cut,targetId,Enabled,values,source);
-            return true;
-        }
-        catch(Exception ex)
-        {
-            Error=ex is AcademicRefreshException ? "La bonificación se guardó, pero falló el refresco. Cierra y pulsa Actualizar." :
-                ex is AcademicValidationException ? ex.Message : $"No se guardó la bonificación ({SafeErrorCode.From(ex)}).";
-            return false;
-        }
-        finally{IsSaving=false;}
+        foreach(var row in rows)row.UpdateResult(ResultFor(index,row.Student.Id));
     }
+
+    private ActivityGradeResult ResultFor(AcademicCutReadIndex index,string studentId)=>group.Id==targetId
+        ? index.GroupResult(group,studentId) : index.ActivityResult(studentId,targetId);
 }
