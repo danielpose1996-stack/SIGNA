@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using GestorDocente.Application;
 using GestorDocente.Domain;
 using GestorDocente.Infrastructure;
@@ -10,6 +11,70 @@ namespace GestorDocente.Infrastructure.Tests;
 
 public class UpdateSafetyTests
 {
+    [Theory]
+    [InlineData(7)]
+    [InlineData(8)]
+    [InlineData(9)]
+    [InlineData(10)]
+    public async Task Skipping_releases_preserves_legacy_grades_contacts_weights_attendance_and_backups(int version)
+    {
+        using var fixture=new Fixture();
+        var catalog=new CatalogService(new SqliteCatalogStore(fixture.Database));
+        var term=catalog.CreateSemester(2026,2);
+        var course=catalog.CreateCourse(term.Id,"SALTO","Migración ficticia","Escuela","A");
+        var service=catalog.Open(course.Id);
+        await service.AddStudentAsync("Ana ficticia","F-1","ana@example.invalid","1234567");
+        await service.AddStudentAsync("Bruno ficticio");
+        var student=service.Current.Students[0].Id;
+        service.ConfigureGroups(1,[new(){Id="t",Name="Talleres",Weight=100,Mode=EvaluationMode.SubActivities,
+            UseWeightedAverage=true,Activities=[new(){Id="t1",Name="Teoría",Weight=40},new(){Id="t2",Name="Práctica",Weight=60}]}]);
+        service.SetGrade(1,student,"t1",3.25m);
+        service.SetGrade(1,student,"t2",4.5m);
+        service.AddWeek(1,WeekKind.Class,new(2026,12,3),true);
+        if(version>=9)await service.SetCutLockedAsync(1,true);
+        if(version==10)
+        {
+            await service.SetCutLockedAsync(1,false);
+            await service.SaveGradeBonusesAsync(1,"t",true,[new(student,0.25m)],service.Current);
+            await service.SetCutLockedAsync(1,true);
+        }
+        var expected=JsonSerializer.Serialize(service.Current);
+        var legacy=JsonSerializer.SerializeToNode(service.Current)!.AsObject();
+        legacy["SchemaVersion"]=version;
+        foreach(var node in legacy["Cuts"]!.AsArray())
+        {
+            var cut=node!.AsObject();
+            if(version<10)cut.Remove("Bonuses");
+            if(version<9)cut.Remove("IsLocked");
+            if(version<8)cut.Remove("Name");
+        }
+        var payload=legacy.ToJsonString();
+        using(var connection=new SqliteConnection(new SqliteConnectionStringBuilder {DataSource=fixture.Database,Pooling=false}.ToString()))
+        {
+            connection.Open();
+            using var command=connection.CreateCommand();
+            command.CommandText="UPDATE course_workspaces SET schema_version=$version,payload=$payload WHERE course_id=$id";
+            command.Parameters.AddWithValue("$version",version);
+            command.Parameters.AddWithValue("$payload",payload);
+            command.Parameters.AddWithValue("$id",course.Id);
+            Assert.Equal(1,command.ExecuteNonQuery());
+        }
+        var backup=Path.Combine(fixture.Directory,"antes-de-actualizar.aulabk");
+        new LocalBackupService(fixture.Database,()=>false).Create(backup);
+        var backupHash=SHA256.HashData(File.ReadAllBytes(backup));
+        var databaseHash=SHA256.HashData(File.ReadAllBytes(fixture.Database));
+        await new SqliteUpdateSafetyCheck(fixture.Database,()=>fixture.Installation,()=>false).VerifyAsync();
+        Assert.Equal(databaseHash,SHA256.HashData(File.ReadAllBytes(fixture.Database)));
+        var migrated=new CatalogService(new SqliteCatalogStore(fixture.Database)).Open(course.Id);
+        Assert.Equal(expected,JsonSerializer.Serialize(migrated.Current));
+        Assert.Equal(backupHash,SHA256.HashData(File.ReadAllBytes(backup)));
+        var restored=Path.Combine(fixture.Directory,"restaurado.db");
+        _=new SqliteCatalogStore(restored);
+        new LocalBackupService(restored,()=>false).Restore(backup);
+        var reopened=new CatalogService(new SqliteCatalogStore(restored)).Open(course.Id);
+        Assert.Equal(expected,JsonSerializer.Serialize(reopened.Current));
+    }
+
     [Fact]
     public async Task Replacing_application_files_preserves_complete_catalog_preferences_and_unencrypted_backups()
     {

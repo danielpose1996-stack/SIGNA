@@ -1,5 +1,15 @@
 # Historial de cambios de SIGNA
 
+## 1.6.12 — 3 de diciembre de 2026
+
+- **Bonificación de notas.** Nuevo botón en Notas con un panel para seleccionar actividades y subactividades, asignar puntos individuales o grupales, editarlos, quitarlos y activar o desactivar su aplicación.
+- **Cálculo en dos niveles.** Primero se bonifica cada subactividad, se calcula el promedio simple o ponderado y se aplica después la bonificación principal. Cada resultado se limita a 5,0 y las calificaciones originales se conservan. La definitiva del corte, la consolidada y los reportes reflejan los ajustes.
+- **Navegación corregida.** Activar la bonificación permite seguir seleccionando otras actividades. Los borradores, la búsqueda y los valores se conservan al volver. La vista previa del promedio incorpora los ajustes pendientes de las subactividades.
+- **Guardado conjunto.** Guardar cambios confirma todas las actividades editadas en una operación atómica. Se señalan valores inválidos incluso en otras actividades, se conservan los borradores ante fallos y se pide confirmación al cerrar con cambios pendientes. Descartar esta actividad revierte únicamente la seleccionada.
+- Se respetan los candados, los porcentajes configurados y los registros pendientes. SQLite y los respaldos incluyen ambos niveles de bonificación. El agregado académico pasa de la versión 9 a la 11, manteniendo tablas y ubicaciones. Las pruebas aisladas verifican también migraciones desde los formatos 7, 8 y 10.
+
+Genera un respaldo antes de actualizar. Una edición anterior requiere una copia compatible para volver atrás. SIGNA MCP 0.4.0 admite el formato académico de SIGNA 1.6.11 y requiere una actualización compatible para editar las materias migradas al formato 11.
+
 ## 1.6.11 — 22 de noviembre de 2026
 
 - **Buscador de estudiantes en Mis Materias.** Escribe parte del nombre o apellido y consulta las materias donde está registrado, con sus códigos y grupos. Los resultados se actualizan mientras escribes, sin pulsar Buscar.

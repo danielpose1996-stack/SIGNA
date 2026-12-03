@@ -12,7 +12,7 @@ SIGNA está pensado para que un docente conserve y consulte sus materias a lo la
 
 Los instaladores se publican en **[Releases de SIGNA](https://github.com/danielpose1996-stack/SIGNA/releases/latest)**. No necesitas clonar el repositorio ni instalar el SDK de .NET para utilizarlos.
 
-**Versión 1.6.11.** Encuentra en qué materias está un estudiante mediante el nuevo buscador en tiempo real de **Mis Materias**. Busca por nombre o apellido exclusivamente en el semestre seleccionado y muestra asignaturas, códigos y grupos. Consulta el [historial de cambios](CHANGELOG.md) y las [notas de SIGNA 1.6.11](https://github.com/danielpose1996-stack/SIGNA/releases/tag/v1.6.11).
+**Versión 1.6.12.** Bonifica actividades y subactividades de forma individual o grupal desde **Notas → Bonificación de notas**. Conserva las calificaciones originales, consulta la vista previa y cambia de actividad manteniendo los borradores. Consulta el [historial de cambios](CHANGELOG.md) y las [notas de SIGNA 1.6.12](https://github.com/danielpose1996-stack/SIGNA/releases/tag/v1.6.12).
 
 Elige **Respaldos → Elegir carpeta** una sola vez. SIGNA agrupa los cambios guardados durante 30 segundos (máximo dos minutos bajo actividad continua) y verifica cada copia antes de rotar los automáticos. **Generar respaldo** sigue disponible de forma independiente. Más detalles en [Respaldos locales completos](#respaldos-locales-completos).
 
@@ -20,15 +20,15 @@ Elige **Respaldos → Elegir carpeta** una sola vez. SIGNA agrupa los cambios gu
 
 | Sistema y arquitectura | Descarga |
 | --- | --- |
-| Windows 10/11 x64 | `SIGNA-1.6.11-windows-x64-setup.exe` |
-| Ubuntu 24.04 LTS x64 o ARM64, actualización integrada | `SIGNA-1.6.11-linux-x64.AppImage` o `SIGNA-1.6.11-linux-arm64.AppImage` |
-| Ubuntu 24.04 LTS x64 o ARM64, instalación con apt | `SIGNA-1.6.11-linux-x64.deb` o `SIGNA-1.6.11-linux-arm64.deb` |
-| macOS 15 o posterior, Intel | `SIGNA-1.6.11-osx-x64.dmg` |
-| macOS 15 o posterior, Apple Silicon | `SIGNA-1.6.11-osx-arm64.dmg` |
+| Windows 10/11 x64 | `SIGNA-1.6.12-windows-x64-setup.exe` |
+| Ubuntu 24.04 LTS x64 o ARM64, actualización integrada | `SIGNA-1.6.12-linux-x64.AppImage` o `SIGNA-1.6.12-linux-arm64.AppImage` |
+| Ubuntu 24.04 LTS x64 o ARM64, instalación con apt | `SIGNA-1.6.12-linux-x64.deb` o `SIGNA-1.6.12-linux-arm64.deb` |
+| macOS 15 o posterior, Intel | `SIGNA-1.6.12-osx-x64.dmg` |
+| macOS 15 o posterior, Apple Silicon | `SIGNA-1.6.12-osx-arm64.dmg` |
 
 Windows muestra la licencia MIT y permite **elegir la carpeta de instalación**; instala para tu usuario y crea accesos en Inicio y el escritorio. El asistente conserva Velopack como gestor de instalación, actualizaciones y desinstalación. Elige una carpeta vacía con permisos de escritura o una instalación compatible de SIGNA; se rechazan destinos con datos o archivos ajenos. Los paquetes nativos de Linux instalan sus archivos y la entrada del menú mediante el gestor de paquetes; AppImage se ejecuta desde una carpeta propia estable y escribible, con permiso de ejecución. En macOS abre el DMG y arrastra SIGNA a Applications. Las actualizaciones y desinstalaciones conservan la base y los respaldos de tu carpeta de usuario; haz un respaldo antes de actualizar.
 
-**Desde SIGNA 1.6.0–1.6.10 con Velopack**, utiliza **Buscar actualizaciones → Actualizar SIGNA** para instalar 1.6.11. En Ubuntu, la actualización interna corresponde a AppImage; el paquete `.deb` se actualiza con apt.
+**Desde SIGNA 1.6.0–1.6.11 con Velopack**, utiliza **Buscar actualizaciones → Actualizar SIGNA** para instalar 1.6.12. En Ubuntu, la actualización interna corresponde a AppImage; el paquete `.deb` se actualiza con apt. Guarda un respaldo antes de actualizar. Al abrir las materias se migran al formato académico 11 conservando sus registros. Para volver a una edición anterior se necesita un respaldo compatible.
 
 **Soporte Linux:** Ubuntu 24.04 LTS x64/ARM64, con AppImage y paquetes .deb.
 
@@ -36,7 +36,7 @@ Lee [las instrucciones completas](eng/INSTALL.md) y compara los hashes con `SHA2
 
 ## SIGNA MCP para asistentes de IA
 
-**SIGNA MCP 0.4.0** es un complemento opcional para Windows 10/11 x64, disponible como versión preliminar. Permite consultar semestres y materias, registrar estudiantes, configurar actividades y cargar notas. Esta versión añade la gestión de semanas, el registro individual y masivo de asistencias y la consulta de faltas por corte. SIGNA de escritorio sigue en **1.6.11**.
+**SIGNA MCP 0.4.0** es un complemento opcional para Windows 10/11 x64, disponible como versión preliminar. Permite consultar semestres y materias, registrar estudiantes, configurar actividades y cargar notas. Esta versión añade la gestión de semanas, el registro individual y masivo de asistencias y la consulta de faltas por corte. Admite el formato académico de **SIGNA 1.6.11**. Las materias migradas al formato 11 por SIGNA 1.6.12 requieren una edición compatible del complemento.
 
 - En **Codex**, registra el ejecutable como servidor local de tipo STDIO. [Descargar `SIGNA.MCP.exe`](https://github.com/danielpose1996-stack/SIGNA/releases/download/mcp-v0.4.0/SIGNA.MCP.exe)
 - En **Claude Desktop**, selecciona el paquete desde **Extensiones → Instalar extensión**. [Descargar el paquete `.mcpb`](https://github.com/danielpose1996-stack/SIGNA/releases/download/mcp-v0.4.0/SIGNA-MCP-0.4.0-win-x64.mcpb)
@@ -68,6 +68,12 @@ Consulta primero [Descargar e instalar](#descargar-e-instalar) si solo necesitas
 | **Apariencia** | Elegir un color con lienzo HSV y código HEX sincronizados, configurar nombre e icono del docente y activar o desactivar fondos de rendimiento en las definitivas. Conservar las preferencias para próximos inicios y respaldos. |
 
 No se necesita servidor, cuenta de SIGNA ni inicio de sesión para usar estas funciones. Los respaldos se guardan únicamente de forma local; el usuario elige dónde crear el archivo y desde dónde restaurarlo.
+
+### Bonificaciones de notas
+
+En **Notas**, pulsa **Bonificación de notas**, junto a **Generar reporte PDF**. Selecciona la actividad principal o una de las subactividades indentadas. Activa el ajuste y escribe los puntos junto al estudiante, o utiliza **Aplicar al grupo** para asignar el mismo valor a todos los estudiantes actuales de la materia. Se admiten decimales con coma o punto entre 0 y 5.
+
+Puedes cambiar de actividad y regresar conservando el borrador. **Guardar cambios** confirma todas las actividades editadas y **Descartar esta actividad** revierte la seleccionada. Vaciar un campo elimina esa asignación. Desactivar conserva los puntos y suspende su efecto. El panel muestra el original, el efecto de las subactividades y el resultado, limitado a 5,0. Los cortes bloqueados permiten consulta.
 
 ### Reutilizar la configuración de una materia
 

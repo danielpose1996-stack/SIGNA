@@ -1,5 +1,9 @@
 # Actualizaciones de SIGNA
 
+**1.6.12** añade bonificaciones individuales o grupales por actividad y subactividad, con borradores por actividad, guardado conjunto, límite de 5,0 y preservación de las notas originales. Se ajustan primero las subactividades y después su promedio. Los candados protegen ambas modalidades. Los reportes y los respaldos incluyen los resultados y las configuraciones.
+
+Desde una instalación Velopack anterior se puede actualizar directamente a 1.6.12 mediante el paquete completo del canal del equipo. Al abrir las materias, el programa migra su agregado académico al formato 11 y conserva sus identificadores, contactos, porcentajes, calificaciones, asistencias y configuración. Guarda un respaldo antes de actualizar. Para volver a una edición anterior hace falta una copia de datos compatible. SIGNA MCP 0.4.0 admite el formato de SIGNA 1.6.11 y requiere una actualización compatible para editar materias migradas al formato 11.
+
 SIGNA incorpora Velopack desde **1.6.0**. La edición **1.6.1** mejora el botón de búsqueda y limita el soporte futuro a Windows 10/11 x64, macOS 15+ Intel/Apple Silicon y Ubuntu 24.04 LTS x64/ARM64. Las ediciones hasta **1.5.0** necesitan instalar una vez la edición nueva para recibir actualizaciones internas posteriores.
 
 **1.6.2** agrega respaldos automáticos después de guardar, misma carpeta manual y retención de cinco automáticos. Incluye las nuevas copias sin contraseña, carpeta recordada y limpieza local con confirmación. Desde una instalación Velopack 1.6.0/1.6.1 puedes recibir esta actualización sin desinstalar. La actualización espera a que termine una copia automática antes de verificar los datos y reiniciar.

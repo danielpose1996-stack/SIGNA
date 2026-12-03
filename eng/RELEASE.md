@@ -1,22 +1,25 @@
-**SIGNA 1.6.11 — Buscador de estudiantes por semestre**
+**SIGNA 1.6.12 — Bonificaciones de actividades y subactividades**
 
-- **Encuentra sus materias desde Mis Materias.** Selecciona el período y escribe parte del nombre o apellido en **Buscar estudiante en el período**. Los resultados muestran el nombre completo, las asignaturas, sus códigos y grupos.
-- **Búsqueda en tiempo real.** Se actualiza al escribir, sin pulsar Buscar ni Enter, e ignora diferencias de mayúsculas y tildes. **Limpiar** retira el filtro y los resultados.
-- **Exclusivamente del semestre seleccionado.** Por ejemplo, si eliges 2026-2, solo se muestran coincidencias de 2026-2. Al cambiar de período se borran las anteriores y se consulta nuevamente; una respuesta atrasada no mezcla semestres.
-- **Consulta informativa y fluida.** El filtrado se realiza en memoria, sin consultas a SQLite por cada letra. La lista admite desplazamiento y virtualización. Mantiene separados los documentos distintos y los registros sin documento no se unen solo por el nombre.
+- En **Notas → Bonificación de notas**, selecciona una actividad principal o subactividad. Asigna, modifica o quita puntos individuales o para todo el grupo actual, con decimales de 0 a 5.
+- SIGNA ajusta primero las subactividades, calcula el promedio simple o ponderado y aplica al final la bonificación principal. Cada resultado tiene un máximo de **5,0**. Las calificaciones originales y los porcentajes se conservan.
+- **Corregido el bloqueo del selector.** Puedes cambiar de actividad y volver conservando los borradores y la búsqueda. La vista previa incorpora los ajustes pendientes de las subactividades.
+- **Guardar cambios** confirma todas las actividades editadas en una operación atómica. Se señalan los valores inválidos de otras actividades. Un fallo conserva los borradores para reintentar. **Descartar esta actividad** revierte la seleccionada y cerrar con cambios pendientes solicita confirmación.
+- Se respetan los cortes bloqueados y los registros pendientes. La definitiva del corte, la nota consolidada y los reportes reflejan las bonificaciones. Los respaldos locales incluyen su configuración y sus valores.
 
-La consulta no muestra documentos, correos, teléfonos, notas ni asistencias y no modifica los registros. Esta actualización conserva las materias, estudiantes, calificaciones, configuraciones y respaldos existentes, así como el agregado académico 9 y sus ubicaciones.
+### Actualización y datos
 
-### Actualización y descargas
+Desde **SIGNA 1.6.0–1.6.11 con Velopack**, abre **Buscar actualizaciones → Actualizar SIGNA**. El actualizador utiliza el paquete completo del canal del equipo y permite saltar versiones.
 
-Desde **SIGNA 1.6.0–1.6.10 con Velopack**, abre **Buscar actualizaciones → Actualizar SIGNA**.
+Guarda un respaldo local antes de actualizar. Al abrir las materias, SIGNA migra su agregado académico al formato **11**, conservando identificadores, semestres, estudiantes y contactos, notas originales, porcentajes, actividades, asistencias y configuraciones. Las tablas SQL, las ubicaciones de datos y los respaldos personales conservan sus rutas. Para volver a una edición anterior se necesita una copia compatible.
 
-- **Windows 10/11 x64** · `SIGNA-1.6.11-windows-x64-setup.exe`.
-- **macOS 15+** · `SIGNA-1.6.11-osx-x64.dmg` para Intel y `SIGNA-1.6.11-osx-arm64.dmg` para Apple Silicon.
-- **Ubuntu 24.04 LTS** · `SIGNA-1.6.11-linux-x64.AppImage` o `SIGNA-1.6.11-linux-arm64.AppImage` para actualización integrada. Los paquetes `.deb` se actualizan con apt.
+**Compatibilidad del complemento.** SIGNA MCP 0.4.0 admite el formato académico de SIGNA 1.6.11. Para editar con el complemento las materias migradas por 1.6.12 hace falta una edición MCP compatible con el formato 11.
 
-Genera un respaldo local antes de actualizar. Se mantiene el formato académico de 1.6.10 y no es necesario trasladar ni volver a importar los datos.
+### Descargas
 
-Consulta **INSTALACION.md** y **SHA256SUMS.txt**. Los archivos `releases.<canal>.json` y `-full.nupkg` corresponden al actualizador. Licencia MIT. La distribución conserva las condiciones de firma de las versiones anteriores.
+- **Windows 10/11 x64** · `SIGNA-1.6.12-windows-x64-setup.exe`.
+- **macOS 15+** · `SIGNA-1.6.12-osx-x64.dmg` para Intel y `SIGNA-1.6.12-osx-arm64.dmg` para Apple Silicon.
+- **Ubuntu 24.04 LTS** · AppImage x64 o ARM64 para actualización integrada, o paquetes .deb para instalar y actualizar con apt.
+
+Consulta **INSTALACION.md** y **SHA256SUMS.txt**. Los archivos `releases.<canal>.json` y `-full.nupkg` corresponden al actualizador. Se mantiene la distribución sin firma oficial Windows ni Apple Developer ID/notarización. Licencia MIT.
 
 [Historial de cambios](https://github.com/danielpose1996-stack/SIGNA/blob/main/CHANGELOG.md) · [Guía de actualizaciones](https://github.com/danielpose1996-stack/SIGNA/blob/main/docs/ACTUALIZACIONES.md).
