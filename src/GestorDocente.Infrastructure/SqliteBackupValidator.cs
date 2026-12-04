@@ -62,6 +62,19 @@ internal static class SqliteBackupValidator
         }
         _=SqliteInterfacePreferencesStore.Read(db);
         _=SqliteBackupPreferencesStore.Read(db);
+        if(SqliteCatalogStore.HasMcpJournal(db))
+        {
+            using var journal=db.CreateCommand();
+            journal.CommandText="SELECT id,course_id,created_at,payload,reverted FROM mcp_grade_operations";
+            using var rows=journal.ExecuteReader();
+            while(rows.Read())
+            {
+                var receipt=SqliteCatalogStore.ReadReceipt(rows.GetString(3));
+                if(receipt.Id.ToString("N")!=rows.GetString(0) || receipt.CourseId!=rows.GetString(1) ||
+                   receipt.CreatedAt.ToUnixTimeSeconds()!=rows.GetInt64(2) || rows.GetInt32(4) is not (0 or 1))
+                    throw new AcademicValidationException("El historial del respaldo MCP no es válido.");
+            }
+        }
         return(semesters.Count,courses,students);
     }
 

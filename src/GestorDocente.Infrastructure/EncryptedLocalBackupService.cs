@@ -52,6 +52,7 @@ public sealed class EncryptedLocalBackupService(string databasePath)
     public LocalRestoreResult Restore(string archive,string password)
     {
         ValidatePassword(password);
+        using var profile=SignaLocalProfile.AcquireOperation(source);
         var incoming=TemporaryDatabasePath();
         try
         {

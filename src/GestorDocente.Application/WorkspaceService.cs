@@ -15,10 +15,13 @@ public sealed partial class WorkspaceService
     public event Action? Changed;
     public event Action<WorkspaceChange>? ChangedDetailed;
     public event Action<AcademicRefreshException>? RefreshFailed;
-    public WorkspaceService(IWorkspaceStore store)
+    public WorkspaceService(IWorkspaceStore store,bool initializeOrMigrate=true)
     {
         this.store=store;
-        var loaded=store.Load(); var candidate=loaded ?? DemoWorkspaceFactory.Create();
+        var loaded=store.Load();
+        if(!initializeOrMigrate && (loaded is null || loaded.SchemaVersion<AcademicWorkspace.CurrentSchemaVersion))
+            throw new AcademicValidationException("Abre la materia en SIGNA para actualizar sus datos antes de editarla desde el asistente.");
+        var candidate=loaded ?? DemoWorkspaceFactory.Create();
         var migrating=candidate.SchemaVersion<AcademicWorkspace.CurrentSchemaVersion;
         candidate=WorkspaceMigration.Upgrade(candidate);
         if(loaded is null || migrating)store.Save(candidate);
@@ -273,19 +276,27 @@ public sealed partial class WorkspaceService
         if(!confirmed)throw new AcademicValidationException("Revisa y confirma la vista previa antes de guardar las notas.");
         if(!ReferenceEquals(preview.Source,Current))throw new AcademicValidationException("La materia cambió desde la vista previa. Cierra y vuelve a abrir Pegar notas para revisar el orden y las notas actuales.");
         if(!preview.CanSave)throw new AcademicValidationException(preview.Validation);
-        var rows=preview.Rows.ToArray();var ids=rows.Select(r=>r.StudentId).ToHashSet();
-        return ChangeAsync(preview.Cut,cut=>
+        var rows=preview.Rows.Select(row=>(row.StudentId,row.Grade)).ToArray();
+        return ChangeAsync(preview.Cut,cut=>ReplaceGradeColumn(cut,preview.TargetId,rows),
+            new(WorkspaceChangeKind.GradesBatch,preview.Cut,ActivityId:preview.TargetId));
+    }
+    private static void ReplaceGradeColumn(AcademicCut cut,string targetId,IEnumerable<(string StudentId,decimal? Grade)> changes)
+    {
+        var rows=changes.ToDictionary(row=>row.StudentId,row=>row.Grade);
+        cut.Grades.RemoveAll(grade=>grade.ActivityId==targetId && rows.ContainsKey(grade.StudentId));
+        foreach(var (studentId,grade) in rows)
         {
-            cut.Grades.RemoveAll(g=>g.ActivityId==preview.TargetId && ids.Contains(g.StudentId));
-            foreach(var row in rows){AcademicRules.ValidateGrade(row.Grade!.Value);cut.Grades.Add(new(row.StudentId,preview.TargetId,row.Grade.Value));}
-        },new(WorkspaceChangeKind.GradesBatch,preview.Cut,ActivityId:preview.TargetId));
+            if(grade is not decimal value)continue;
+            AcademicRules.ValidateGrade(value);
+            cut.Grades.Add(new(studentId,targetId,value));
+        }
     }
     public Task ConfigureAttendanceGradingAsync(int number,AttendanceGradePolicy policy)
     {
         policy.Validate();
         return ChangeAsync(number,cut=>cut.AttendanceGrading=policy,new(WorkspaceChangeKind.AttendanceGrading,number));
     }
-    private async Task ChangeAsync(int number,Action<AcademicCut> action,WorkspaceChange change,Func<AcademicCut,bool>? unchanged=null,bool changingLock=false)
+    private async Task ChangeAsync(int number,Action<AcademicCut> action,WorkspaceChange change,Func<AcademicCut,bool>? unchanged=null,bool changingLock=false,Action<AcademicWorkspace>? persist=null)
     {
         EnsureWritable();if(!changingLock)EnsureCutEditable(number);_=Cut(number);var source=Current;configurationSaving=true;
         try
@@ -293,7 +304,8 @@ public sealed partial class WorkspaceService
             var result=await Task.Run(()=>
             {
                 if(unchanged?.Invoke(source.Cuts.Single(x=>x.Number==number))==true)return (Next:source,Changed:false);
-                var next=Clone(source);action(next.Cuts.Single(x=>x.Number==number));WorkspaceIntegrity.Validate(next);store.Save(next);
+                var next=Clone(source);action(next.Cuts.Single(x=>x.Number==number));WorkspaceIntegrity.Validate(next);
+                (persist ?? store.Save)(next);
                 return (Next:next,Changed:true);
             });
             if(!result.Changed)return;
@@ -369,11 +381,12 @@ public sealed partial class WorkspaceService
         Change(number,cut=>CreateWeek(cut,kind,date,markAllPresent,Current.Students),new(WorkspaceChangeKind.Structure,number));
     public Task AddWeekAsync(int number,WeekKind kind=WeekKind.Class,DateOnly? date=null,bool markAllPresent=false)=>
         ChangeAsync(number,cut=>CreateWeek(cut,kind,date,markAllPresent,Current.Students),new(WorkspaceChangeKind.Structure,number));
-    private static void CreateWeek(AcademicCut cut,WeekKind kind,DateOnly? date,bool markAllPresent,IReadOnlyList<Student> students)
+    private static int CreateWeek(AcademicCut cut,WeekKind kind,DateOnly? date,bool markAllPresent,IReadOnlyList<Student> students)
     {
         AcademicRules.ValidateWeekCount(cut.Weeks.Count);if(!Enum.IsDefined(kind))throw new AcademicValidationException("Selecciona semana de clase o actividades.");
         var next=cut.Weeks.Concat(cut.RemovedWeeks).Select(w=>w.Number).DefaultIfEmpty(0).Max()+1;cut.Weeks.Add(new(next,kind,date));
         if(markAllPresent)cut.Attendance.AddRange(students.Select(student=>new AttendanceEntry(student.Id,next,AttendanceState.Present)));
+        return next;
     }
     public Task EditWeekAsync(int number,int week,WeekKind kind,DateOnly? date)=>ChangeAsync(number,cut=>
     {
@@ -424,7 +437,7 @@ public sealed partial class WorkspaceService
         EnsureCutEditable(number);
         StudentExists(studentId);
         if(!Cut(number).Weeks.Any(x=>x.Number==week)) throw new AcademicValidationException("La semana no existe en este corte.");
-        if(state is not null && (!Enum.IsDefined(state.Value) || state==AttendanceState.NoClass)) throw new AcademicValidationException("Selecciona P, A, J o T; para períodos sin clase, omite la semana.");
+        ValidateAttendanceState(state);
         if(Cut(number).Attendance.SingleOrDefault(x=>x.StudentId==studentId && x.WeekNumber==week)?.State==state)return;
         Change(number,cut=> {cut.Attendance.RemoveAll(x=>x.StudentId==studentId && x.WeekNumber==week);if(state is not null)cut.Attendance.Add(new(studentId,week,state.Value));},new(WorkspaceChangeKind.Attendance,number,studentId,Week:week,Attendance:state));
     }
@@ -432,9 +445,14 @@ public sealed partial class WorkspaceService
     {
         StudentExists(studentId);
         if(!Cut(number).Weeks.Any(x=>x.Number==week))throw new AcademicValidationException("La semana no existe en este corte.");
-        if(state is not null && (!Enum.IsDefined(state.Value) || state==AttendanceState.NoClass))throw new AcademicValidationException("Selecciona P, A, J o T; para períodos sin clase, omite la semana.");
+        ValidateAttendanceState(state);
         return ChangeAsync(number,cut=>{cut.Attendance.RemoveAll(x=>x.StudentId==studentId && x.WeekNumber==week);if(state is not null)cut.Attendance.Add(new(studentId,week,state.Value));},
             new(WorkspaceChangeKind.Attendance,number,studentId,Week:week,Attendance:state),
             cut=>cut.Attendance.SingleOrDefault(x=>x.StudentId==studentId && x.WeekNumber==week)?.State==state);
+    }
+    private static void ValidateAttendanceState(AttendanceState? state)
+    {
+        if(state is not null && (!Enum.IsDefined(state.Value) || state==AttendanceState.NoClass))
+            throw new AcademicValidationException("Selecciona P, A, J o T; para períodos sin clase, omite la semana.");
     }
 }

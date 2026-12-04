@@ -31,7 +31,8 @@ public sealed class LocalBackupService(string databasePath,Func<bool>? anotherIn
         var snapshot=TemporaryPath();var staged=target+"."+Guid.NewGuid().ToString("N")+".tmp";
         try
         {
-            Snapshot(snapshot);var details=SqliteBackupValidator.Validate(snapshot);
+            using(SignaLocalProfile.AcquireOperation(source))Snapshot(snapshot);
+            var details=SqliteBackupValidator.Validate(snapshot);
             WriteArchive(snapshot,staged);_=Inspect(staged);File.Move(staged,target);
             return new(target,details.Courses,details.Students,details.Semesters);
         }
@@ -62,6 +63,7 @@ public sealed class LocalBackupService(string databasePath,Func<bool>? anotherIn
     public LocalRestoreResult Restore(string archive,string? legacyPassword=null)
     {
         if(SamePath(source,Path.GetFullPath(archive)))throw new AcademicValidationException("Elige un respaldo distinto de la base operativa.");
+        using var profile=SignaLocalProfile.AcquireOperation(source);
         LocalDatabaseMaintenance.RequireIdle(source,anotherInstance);
         var incoming=TemporaryPath();
         try

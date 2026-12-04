@@ -1,18 +1,35 @@
 using System.Text.Json;
 using GestorDocente.Application;
+using GestorDocente.Application.Mcp;
 using GestorDocente.Domain;
 using Microsoft.Data.Sqlite;
 
 namespace GestorDocente.Infrastructure;
 
-public sealed partial class SqliteCatalogStore : ICatalogStore
+public sealed partial class SqliteCatalogStore : IMcpCatalogStore
 {
     private readonly string connectionString;
     private readonly ISavedChangesObserver? changes;
-    public SqliteCatalogStore(string path,ISavedChangesObserver? changes=null)
+    public SqliteCatalogStore(string path,ISavedChangesObserver? changes=null):this(path,changes,initialize:true){}
+
+    public static SqliteCatalogStore OpenExisting(string path,ISavedChangesObserver? changes=null)=>
+        new(path,changes,initialize:false);
+
+    private SqliteCatalogStore(string path,ISavedChangesObserver? changes,bool initialize)
     {
         this.changes=changes;
         var fullPath=Path.GetFullPath(path);
+        if(!initialize)
+        {
+            if(!File.Exists(fullPath))
+                throw new AcademicValidationException("Abre SIGNA una vez para crear el perfil local en este equipo.");
+            connectionString=new SqliteConnectionStringBuilder{DataSource=fullPath,Mode=SqliteOpenMode.ReadWrite,ForeignKeys=true,Pooling=false,DefaultTimeout=5}.ToString();
+            using var existing=Open();using var schema=existing.CreateCommand();
+            schema.CommandText="PRAGMA user_version";
+            if(Convert.ToInt32(schema.ExecuteScalar())!=1)
+                throw new AcademicValidationException("El perfil no es compatible. Ábrelo en SIGNA antes de usar el asistente.");
+            return;
+        }
         var directory=Path.GetDirectoryName(fullPath)!;
         var newDirectory=!Directory.Exists(directory);
         var newFile=!File.Exists(fullPath);
@@ -198,9 +215,10 @@ public sealed partial class SqliteCatalogStore : ICatalogStore
         return new(semester,revisions.AsReadOnly(),students,grades,attendance);
     }
 
-    private sealed class CourseStore(string connectionString,string id,ISavedChangesObserver? changes):IWorkspaceStore
+    private sealed class CourseStore(string connectionString,string id,ISavedChangesObserver? changes):IMcpWorkspaceStore
     {
         private long revision;
+        public long Revision=>revision;
         public AcademicWorkspace? Load()
         {
             using var db=new SqliteConnection(connectionString);db.Open();using var cmd=db.CreateCommand();cmd.CommandText="SELECT w.schema_version,w.revision,w.payload,c.semester_id,c.code,c.name,c.school,c.group_name,s.year,s.term FROM course_workspaces w JOIN courses c ON c.id=w.course_id JOIN semesters s ON s.id=c.semester_id WHERE w.course_id=$id";cmd.Parameters.AddWithValue("$id",id);
@@ -214,14 +232,25 @@ public sealed partial class SqliteCatalogStore : ICatalogStore
                 throw new AcademicValidationException("Los datos académicos no corresponden al catálogo. El archivo local no se modificó.");
             return workspace;
         }
-        public void Save(AcademicWorkspace workspace)
+        public void Save(AcademicWorkspace workspace)=>SaveCore(workspace,null,false);
+
+        public void SaveGradeOperation(AcademicWorkspace workspace,McpGradeReceipt receipt,bool undo)
+        {
+            if(receipt.CourseId!=id || (undo ? receipt.AppliedRevision!=revision : receipt.AppliedRevision!=revision+1))
+                throw new AcademicValidationException("La revisión de la operación MCP ya no corresponde a esta materia.");
+            SaveCore(workspace,receipt,undo);
+        }
+
+        private void SaveCore(AcademicWorkspace workspace,McpGradeReceipt? receipt,bool undo)
         {
             if(workspace.IsDemo || workspace.CourseId!=id || workspace.SchemaVersion!=AcademicWorkspace.CurrentSchemaVersion)throw new AcademicValidationException("La materia o versión de datos no corresponde a este almacenamiento.");
             WorkspaceIntegrity.Validate(workspace);
             var payload=JsonSerializer.Serialize(workspace);
             using var db=new SqliteConnection(connectionString);db.Open();
+            using var tx=db.BeginTransaction();
             using(var metadata=db.CreateCommand())
             {
+                metadata.Transaction=tx;
                 metadata.CommandText="SELECT c.semester_id,c.code,c.name,c.school,c.group_name,s.year,s.term FROM courses c JOIN semesters s ON s.id=c.semester_id WHERE c.id=$id";
                 metadata.Parameters.AddWithValue("$id",id);
                 using var row=metadata.ExecuteReader();
@@ -230,9 +259,10 @@ public sealed partial class SqliteCatalogStore : ICatalogStore
                    workspace.GroupName!=row.GetString(4) || workspace.Period!=$"{row.GetInt32(5)}-{row.GetInt32(6)}")
                     throw new AcademicValidationException("Los datos de la materia no corresponden al catálogo. No se guardó el cambio.");
             }
-            using var tx=db.BeginTransaction();using var cmd=db.CreateCommand();cmd.Transaction=tx;
+            using var cmd=db.CreateCommand();cmd.Transaction=tx;
             cmd.CommandText="UPDATE course_workspaces SET payload=$payload,schema_version=$schema,revision=revision+1 WHERE course_id=$id AND revision=$revision";cmd.Parameters.AddWithValue("$schema",workspace.SchemaVersion);cmd.Parameters.AddWithValue("$payload",payload);cmd.Parameters.AddWithValue("$id",id);cmd.Parameters.AddWithValue("$revision",revision);
             if(cmd.ExecuteNonQuery()!=1)throw new AcademicValidationException("Otra instancia modificó esta materia. No se guardó el cambio; pulsa Actualizar para volver a leerla antes de reintentar.");
+            if(receipt is not null)SaveMcpReceipt(db,tx,receipt,undo);
             tx.Commit();revision++;changes?.Saved();
         }
     }

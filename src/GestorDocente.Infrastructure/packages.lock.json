@@ -92,10 +92,14 @@
       "gestordocente.application": {
         "type": "Project",
         "dependencies": {
-          "GestorDocente.Domain": "[1.6.0, )"
+          "GestorDocente.Domain": "[1.6.11, )",
+          "SIGNA.MCP.Contracts": "[1.6.11, )"
         }
       },
       "gestordocente.domain": {
+        "type": "Project"
+      },
+      "signa.mcp.contracts": {
         "type": "Project"
       }
     }

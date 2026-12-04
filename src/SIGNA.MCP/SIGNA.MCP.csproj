@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>SIGNA.MCP</AssemblyName>
+    <Product>SIGNA MCP Server</Product>
+    <Version>0.5.0</Version>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="ModelContextProtocol" />
+    <ProjectReference Include="../GestorDocente.Application/GestorDocente.Application.csproj" />
+    <ProjectReference Include="../GestorDocente.Infrastructure/GestorDocente.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>

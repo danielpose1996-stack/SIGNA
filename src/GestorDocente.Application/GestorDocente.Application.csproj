@@ -1,3 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../SIGNA.MCP.Contracts/SIGNA.MCP.Contracts.csproj" />
+  </ItemGroup>
   <ItemGroup><ProjectReference Include="../GestorDocente.Domain/GestorDocente.Domain.csproj" /></ItemGroup>
 </Project>
