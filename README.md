@@ -36,12 +36,12 @@ Lee [las instrucciones completas](eng/INSTALL.md) y compara los hashes con `SHA2
 
 ## SIGNA MCP para asistentes de IA
 
-**SIGNA MCP 0.4.0** es un complemento opcional para Windows 10/11 x64, disponible como versión preliminar. Permite consultar semestres y materias, registrar estudiantes, configurar actividades y cargar notas. Esta versión añade la gestión de semanas, el registro individual y masivo de asistencias y la consulta de faltas por corte. Admite el formato académico de **SIGNA 1.6.11**. Las materias migradas al formato 11 por SIGNA 1.6.12 requieren una edición compatible del complemento.
+**SIGNA MCP 0.5.0** es un complemento opcional para Windows 10/11 x64, disponible como versión preliminar y compatible con **SIGNA 1.6.12 y su formato académico 11**. Sus 20 herramientas permiten consultar semestres y materias, registrar estudiantes, configurar actividades, cargar notas y gestionar semanas y asistencias. Añade la consulta y asignación de bonificaciones individuales o grupales por actividad y subactividad, con confirmación de reemplazos y respeto por los cortes bloqueados.
 
-- En **Codex**, registra el ejecutable como servidor local de tipo STDIO. [Descargar `SIGNA.MCP.exe`](https://github.com/danielpose1996-stack/SIGNA/releases/download/mcp-v0.4.0/SIGNA.MCP.exe)
-- En **Claude Desktop**, selecciona el paquete desde **Extensiones → Instalar extensión**. [Descargar el paquete `.mcpb`](https://github.com/danielpose1996-stack/SIGNA/releases/download/mcp-v0.4.0/SIGNA-MCP-0.4.0-win-x64.mcpb)
+- En **Codex**, registra el ejecutable como servidor local de tipo STDIO. [Descargar `SIGNA.MCP.exe`](https://github.com/danielpose1996-stack/SIGNA/releases/download/mcp-v0.5.0/SIGNA.MCP.exe)
+- En **Claude Desktop**, selecciona el paquete desde **Extensiones → Instalar extensión**. [Descargar el paquete `.mcpb`](https://github.com/danielpose1996-stack/SIGNA/releases/download/mcp-v0.5.0/SIGNA-MCP-0.5.0-win-x64.mcpb)
 
-[Notas de la versión preliminar](https://github.com/danielpose1996-stack/SIGNA/releases/tag/mcp-v0.4.0) · [Guía de conexión e instalación](https://github.com/danielpose1996-stack/SIGNA/blob/mcp-v0.4.0/docs/MCP.md)
+[Notas de la versión preliminar](https://github.com/danielpose1996-stack/SIGNA/releases/tag/mcp-v0.5.0) · [Guía de conexión e instalación](https://github.com/danielpose1996-stack/SIGNA/blob/mcp-v0.5.0/docs/MCP.md)
 
 ## Qué permite hacer
 
